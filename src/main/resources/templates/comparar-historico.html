@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#72152b">
+    <link rel="apple-touch-icon" href="/img/imperium-180.png?v=2">
+    <script defer src="/pwa.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Comparar con Histórico</title>
@@ -27,22 +31,24 @@
             };
         }
     </script>
+<link rel="stylesheet" href="/appearance.css?v=4">
+<script src="/appearance.js?v=2"></script>
 </head>
-<body class="font-sans text-slate-800 antialiased bg-gray-50">
+<body data-view="comparar-historico" class="font-sans text-slate-800 antialiased bg-gray-50">
 
     <div class="min-h-screen flex flex-col relative">
-        
+
         <div class="bg-slate-900 text-white pt-12 pb-24 relative overflow-hidden shadow-xl z-10">
             <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-purple-500 via-purple-400 to-accent"></div>
-            
+
             <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-                <div class="flex justify-between items-center mb-6">
+                <div class="flex flex-wrap gap-2 justify-between items-center mb-6"><imperium-theme></imperium-theme>
                     <a href="/" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-lg transition-colors flex items-center gap-2">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
                         Volver
                     </a>
                 </div>
-                
+
                 <div class="text-center mb-10">
                     <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight mb-4">
                         COMPARAR CON HISTÓRICO DE INGRESOS
@@ -53,14 +59,14 @@
                 </div>
 
                 <div class="bg-slate-800 rounded-2xl shadow-2xl border border-slate-700 p-4 md:p-8 max-w-4xl mx-auto relative top-4">
-                    
+
                     <div th:if="${error}" class="mb-4 md:mb-6 bg-red-900/50 border border-red-500 text-red-200 px-3 py-2 md:px-4 md:py-3 rounded flex items-center gap-2 md:gap-3">
                         <svg class="w-5 h-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span class="font-mono text-sm" th:text="${error}">Error message</span>
                     </div>
 
                     <form action="/historico/comparar" method="post" enctype="multipart/form-data" id="uploadForm" class="space-y-6">
-                        
+
                         <div class="group">
                             <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Archivos a Comparar (CSV o Excel)</label>
                             <input type="file" name="files" id="files" accept=".csv,.xlsx,.xls" multiple class="hidden" onchange="updateFileList(this)">
@@ -69,7 +75,7 @@
                                 <span class="text-sm font-mono text-slate-300 file-name">Seleccionar archivos CSV/XLSX</span>
                             </label>
                         </div>
-                        
+
                         <div id="fileList" class="hidden">
                             <p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Archivos seleccionados:</p>
                             <div id="fileListContent" class="space-y-1"></div>
@@ -123,14 +129,14 @@
             const span = box.querySelector('.file-name');
             const fileListDiv = document.getElementById('fileList');
             const fileListContent = document.getElementById('fileListContent');
-            
+
             if (input.files && input.files.length > 0) {
                 if (input.files.length === 1) {
                     span.textContent = input.files[0].name;
                 } else {
                     span.textContent = input.files.length + ' archivos seleccionados';
                 }
-                
+
                 // Mostrar lista de archivos
                 fileListContent.innerHTML = '';
                 for (let i = 0; i < input.files.length; i++) {
@@ -143,7 +149,7 @@
                     fileListContent.appendChild(fileItem);
                 }
                 fileListDiv.classList.remove('hidden');
-                
+
                 span.classList.add('text-white', 'font-bold');
                 span.classList.remove('text-slate-300');
                 box.classList.remove('border-dashed', 'border-slate-600');

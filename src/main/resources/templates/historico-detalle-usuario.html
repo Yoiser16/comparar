@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#72152b">
+    <link rel="apple-touch-icon" href="/img/imperium-180.png?v=2">
+    <script defer src="/pwa.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Historial de Usuario</title>
@@ -22,15 +26,11 @@
             };
         }
     </script>
-    <script>
-        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-            document.documentElement.classList.add('dark')
-        } else {
-            document.documentElement.classList.remove('dark')
-        }
-    </script>
+
+<link rel="stylesheet" href="/appearance.css?v=4">
+<script src="/appearance.js?v=2"></script>
 </head>
-<body class="bg-gray-50 dark:bg-gray-900 text-slate-800 dark:text-slate-200 min-h-screen transition-colors font-sans">
+<body data-view="historico-detalle-usuario" class="bg-gray-50 dark:bg-gray-900 text-slate-800 dark:text-slate-200 min-h-screen transition-colors font-sans">
 
     <!-- Header -->
     <div class="bg-white dark:bg-gray-800 border-b border-slate-200 dark:border-gray-700 shadow-sm sticky top-0 z-30">
@@ -49,12 +49,9 @@
                         </a>
                     </div>
                 </div>
-                
+
                 <div class="flex gap-3 text-xs items-center">
-                    <button id="darkModeToggle" class="p-2 rounded-lg bg-slate-100 dark:bg-gray-700 hover:bg-slate-200 dark:hover:bg-gray-600 text-slate-600 dark:text-yellow-400 transition-colors">
-                        <svg id="sunIcon" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
-                        <svg id="moonIcon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
-                    </button>
+                    <imperium-theme></imperium-theme>
                 </div>
             </div>
         </div>
@@ -62,7 +59,7 @@
 
     <!-- Main Container -->
     <div class="max-w-none mx-auto px-4 sm:px-8 lg:px-12 py-8">
-        
+
         <!-- User Profile Card -->
         <div class="bg-white dark:bg-gray-800 p-6 rounded-xl border border-slate-200 dark:border-gray-700 shadow-sm mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
@@ -79,7 +76,7 @@
                     </div>
                 </div>
             </div>
-            
+
             <div class="flex flex-col items-end">
                 <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Semanas Cobradas</span>
                 <span class="text-2xl font-black text-slate-900 dark:text-white mt-1" th:text="${semanasCobradas + (semanasCobradas == 1 ? ' semana' : ' semanas')}">0 semanas</span>
@@ -149,13 +146,6 @@
 
     </div>
 
-    <script>
-        // Dark mode toggle
-        const darkModeToggle = document.getElementById('darkModeToggle');
-        darkModeToggle.addEventListener('click', () => {
-            document.documentElement.classList.toggle('dark');
-            localStorage.theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-        });
-    </script>
+
 </body>
 </html>

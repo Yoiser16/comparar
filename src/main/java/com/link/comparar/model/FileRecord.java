@@ -4,6 +4,9 @@ import java.util.Map;
 
 public class FileRecord {
     private String id;
+    private boolean repeated;
+    public void markRepeated(){repeated=true;}
+    public boolean wasRepeated(){return repeated;}
     private Map<String, String> data; // Almacena todos los campos del registro
     private String source; // "CSV" o "Excel"
 

@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Imperium · Nóminas y seguimiento",
+  "short_name": "Imperium",
+  "description": "Comparación de archivos, histórico de ingresos y seguimiento de equipos.",
+  "lang": "es-CO",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf7f2",
+  "theme_color": "#72152b",
+  "icons": [
+    {"src":"/img/imperium-192.png?v=2","sizes":"192x192","type":"image/png"},
+    {"src":"/img/imperium-512.png?v=2","sizes":"512x512","type":"image/png"},
+    {"src":"/img/imperium-maskable.png?v=2","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ],
+  "shortcuts": [{"name":"Mi panel","url":"/panel"}]
+}

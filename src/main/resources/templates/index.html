@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#72152b">
+    <link rel="apple-touch-icon" href="/img/imperium-180.png?v=2">
+    <script defer src="/pwa.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sistema de Auditoría</title>
@@ -27,16 +31,39 @@
             };
         }
     </script>
+    <style>
+        #uploadForm > *, #publication label {min-width:0}
+        #uploadForm [hidden]{display:none!important}
+        #publication {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:18px}
+        #publication label{display:grid;gap:7px;font-size:13px;color:#cbd5e1;font-weight:600}
+        #publication select,#publication input{display:block;min-width:0;width:100%;height:46px;border:1px solid #64748b;background:#334155;color:white;border-radius:8px;padding:0 12px;color-scheme:dark;font-size:14px}
+        #publication select:focus,#publication input:focus{outline:2px solid #fb923c}
+        #publication p{grid-column:1/-1;color:#cbd5e1;font-size:13px}
+        #uploadForm .file-name{display:block;max-width:100%;overflow-wrap:anywhere;text-align:center;padding:0 12px;max-height:4.5em;overflow:auto;line-height:1.5}
+        #uploadForm .source-title{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:32px;flex-wrap:wrap;margin-bottom:8px;color:#cbd5e1;font-size:12px;font-weight:700}
+        #uploadForm .source-title button{white-space:nowrap}
+        #uploadForm > .group{align-self:end}
+        #uploadForm .bg-brand-500{background:#2563eb}
+        @media(max-width:767px){
+            #publication{grid-template-columns:100%;gap:12px}
+            #uploadForm .file-name{font-size:12px}
+            .audit-links a{font-size:12px;padding:9px 11px;justify-content:center}
+        }
+    </style>
+<link rel="stylesheet" href="/appearance.css?v=4">
+<script src="/appearance.js?v=2"></script>
 </head>
-<body class="font-sans text-slate-800 antialiased bg-gray-50">
+<body data-view="index" class="font-sans text-slate-800 antialiased bg-gray-50">
 
     <div class="min-h-screen flex flex-col relative">
-        
+
         <div class="bg-slate-900 text-white pt-12 pb-24 relative overflow-hidden shadow-xl z-10">
             <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-brand-500 via-blue-400 to-accent"></div>
-            
+
             <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-                <div class="flex justify-end mb-4">
+                <div class="audit-links flex flex-wrap gap-3 justify-end mb-6">
+                    <imperium-theme></imperium-theme><a href="/panel" class="px-4 py-2 border border-slate-600 hover:bg-slate-700 text-white font-bold rounded-lg flex items-center">Panel de gestión</a>
+                    <a href="/historico/logout" class="px-4 py-2 text-white font-bold">Salir</a>
                     <a href="/historico" class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-lg transition-colors shadow-sm flex items-center gap-2">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                         Histórico de Ingresos
@@ -52,16 +79,38 @@
                 </div>
 
                 <div class="bg-slate-800 rounded-2xl shadow-2xl border border-slate-700 p-4 md:p-8 max-w-4xl mx-auto relative top-4">
-                    
+
                     <div th:if="${error}" class="mb-4 md:mb-6 bg-red-900/50 border border-red-500 text-red-200 px-3 py-2 md:px-4 md:py-3 rounded flex items-center gap-2 md:gap-3">
                         <svg class="w-5 h-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span class="font-mono text-sm" th:text="${error}">Error message</span>
                     </div>
 
                     <form action="/compare" method="post" enctype="multipart/form-data" id="uploadForm" class="grid grid-cols-1 md:grid-cols-11 gap-4 md:gap-6 items-center">
-                        
-                        <div class="md:col-span-11 mb-2">
-                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+                        <div th:if="${equipos != null}" class="md:col-span-11">
+                            <label class="inline-flex items-center gap-3 cursor-pointer text-sm font-semibold text-slate-200">
+                                <input type="checkbox" id="publish" checked aria-controls="publication" class="w-4 h-4 accent-orange-500">
+                                Publicar también en el panel de tutoras
+                            </label>
+                            <div id="publication" hidden>
+                                <label>Tutora
+                                    <select name="equipo" required disabled>
+                                        <option value="">Selecciona una tutora</option>
+                                        <option th:each="t : ${equipos}" th:value="${t}" th:text="${t}"></option>
+                                    </select>
+                                </label>
+                                <label>Aplicación
+                                    <select name="plataforma" disabled><option>SALSA</option><option>LIVEJOY</option><option>OLIVE</option></select>
+                                </label>
+                                <label>Lunes de cierre
+                                    <input type="date" name="cierre" min="2020-01-06" step="7" required disabled>
+                                </label>
+                                <p th:if="${#lists.isEmpty(equipos)}"><a href="/panel" class="underline">Crea o activa una tutora en el panel</a> para publicar su nómina.</p>
+                                <p th:unless="${#lists.isEmpty(equipos)}">Usa el lunes siguiente al período. El nombre del informe se genera automáticamente.</p>
+                            </div>
+                        </div>
+
+                        <div id="reportName" class="md:col-span-11 mb-2">
+                            <label for="periodoComparacion" class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
                                 <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                                 Nombre / Fecha del Informe *
                             </label>
@@ -70,25 +119,25 @@
                                 class="w-full px-4 py-3 bg-slate-700 border-2 border-slate-600 text-white rounded-lg focus:border-accent focus:outline-none placeholder-slate-500">
                             <p class="text-xs text-slate-500 mt-1">Este nombre te permitirá filtrar los resultados en el histórico</p>
                         </div>
-                        
+
                         <div class="md:col-span-5 group">
-                            <div class="flex justify-between items-center mb-2">
-                                <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Fuente Primaria (CSV / Pegar)</span>
+                            <div class="source-title">
+                                <span>Reporte de origen</span>
                                 <div class="flex gap-1 bg-slate-700/50 p-0.5 rounded-lg border border-slate-600">
                                     <button type="button" id="btnModeFile" onclick="setMode('file')" class="px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-brand-500 text-white transition-all">Subir Archivo</button>
                                     <button type="button" id="btnModePaste" onclick="setMode('paste')" class="px-2 py-0.5 text-[10px] font-bold uppercase rounded text-slate-400 hover:text-white transition-all">Pegar Reporte</button>
                                 </div>
                             </div>
-                            
+
                             <!-- Modo Archivo (Por defecto) -->
                             <div id="containerFileMode" class="block">
                                 <input type="file" name="csvFiles" id="csvFile" accept=".csv,.txt,.xlsx,.xls" multiple class="hidden" onchange="updateUI(this, 'csvBox', 'csvIcon')">
                                 <label for="csvFile" id="csvBox" class="flex flex-col items-center justify-center h-28 md:h-32 border-2 border-dashed border-slate-600 rounded-xl cursor-pointer hover:border-brand-500 hover:bg-slate-700/50 transition-all">
                                     <svg id="csvIcon" class="w-8 h-8 text-slate-500 mb-2 group-hover:text-brand-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                                    <span class="text-sm font-mono text-slate-300 file-name">Seleccionar Archivo (CSV, TXT, Excel .xlsx/.xls)</span>
+                                    <span class="text-sm font-mono text-slate-300 file-name">Seleccionar CSV, TXT o Excel</span>
                                 </label>
                             </div>
-                            
+
                             <!-- Modo Pegar -->
                             <div id="containerPasteMode" class="hidden">
                                 <textarea name="salsaPastedText" id="salsaPastedText" rows="4" 
@@ -104,18 +153,19 @@
                         </div>
 
                         <div class="md:col-span-5 group">
-                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Fuente Secundaria (Excel) - Múltiples Archivos</label>
+                            <label for="excelFile" class="source-title">Archivo de cruce</label>
                             <input type="file" name="excelFiles" id="excelFile" accept=".xlsx,.xls" multiple class="hidden" onchange="updateUI(this, 'excelBox', 'excelIcon')">
                             <label for="excelFile" id="excelBox" class="flex flex-col items-center justify-center h-28 md:h-32 border-2 border-dashed border-slate-600 rounded-xl cursor-pointer hover:border-emerald-500 hover:bg-slate-700/50 transition-all">
                                 <svg id="excelIcon" class="w-8 h-8 text-slate-500 mb-2 group-hover:text-emerald-400 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 5h14a2 2 0 002-2V5a2 2 0 00-2-2H6a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
-                                <span class="text-sm font-mono text-slate-300 file-name">Seleccionar .XLSX</span>
+                                <span class="text-sm font-mono text-slate-300 file-name">Seleccionar Excel</span>
                             </label>
                         </div>
 
                         <div class="md:col-span-11 mt-2 md:mt-4">
+                            <p hidden id="fileWarning" role="alert" class="mb-3 text-sm text-orange-200">Para publicar, selecciona un solo archivo en cada caja.</p>
                             <button type="submit" id="submitBtn" class="w-full py-3 md:py-4 px-4 md:px-6 bg-accent hover:bg-orange-600 text-white text-sm md:text-base font-bold rounded-lg shadow-lg transform transition hover:-translate-y-0.5 focus:ring-4 focus:ring-orange-500/30 flex items-center justify-center gap-2">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
-                                EJECUTAR ANÁLISIS COMPARATIVO
+                                <span id="submitLabel">EJECUTAR ANÁLISIS COMPARATIVO</span>
                             </button>
                         </div>
                     </form>
@@ -159,7 +209,7 @@
     </div>
     <footer class="bg-slate-900 border-t-4 border-accent/20 py-4 md:py-6">
         <div class="max-w-6xl mx-auto px-3 md:px-4 flex flex-col md:flex-row items-center justify-center md:justify-between gap-3 md:gap-4">
-            
+
             <div class="flex items-center gap-4">
                 <p class="text-[10px] font-bold uppercase tracking-widest text-slate-400">
                     Desarrollado por
@@ -169,7 +219,7 @@
                     <span class="text-white font-bold tracking-tight group-hover:text-accent transition-colors">Vórtice Digital</span>
                 </a>
             </div>
-            
+
             <div class="text-[10px] text-slate-500 font-mono">
                 © 2025 • Medellín, Colombia
             </div>
@@ -177,6 +227,41 @@
     </footer>
 
     <script>
+        const publish = document.getElementById('publish');
+        const submitButton = document.getElementById('submitBtn');
+        const idleContent = submitButton.innerHTML;
+        window.addEventListener('pageshow', () => {
+            submitButton.innerHTML = idleContent;
+            submitButton.classList.remove('opacity-75', 'cursor-not-allowed');
+            syncPublication();
+        });
+        function syncPublication() {
+            if (!publish) return;
+            const on = publish.checked;
+            const panel = document.getElementById('publication');
+            panel.hidden = !on;
+            panel.querySelectorAll('select,input').forEach(field => field.disabled = !on);
+            document.getElementById('reportName').hidden = on;
+            document.getElementById('periodoComparacion').disabled = on;
+            for (const id of ['csvFile','excelFile']) {
+                const input = document.getElementById(id);
+                input.multiple = !on;
+                input.setCustomValidity(on && input.files.length > 1 ? 'Selecciona un archivo por fuente para publicar.' : '');
+            }
+            const invalid = on && document.querySelector('#uploadForm input[type=file]:invalid') !== null;
+            document.getElementById('fileWarning').hidden = !invalid;
+            submitButton.disabled = invalid;
+            const label = document.getElementById('submitLabel');
+            if (label) label.textContent = on ? 'COMPARAR Y PUBLICAR' : 'EJECUTAR ANÁLISIS COMPARATIVO';
+        }
+        if (publish) {
+            publish.checked = true;
+            publish.addEventListener('change',syncPublication);
+            document.getElementById('uploadForm').addEventListener('change', e => {
+                if (e.target.type === 'file') syncPublication();
+            });
+            syncPublication();
+        }
         function setMode(mode) {
             const btnFile = document.getElementById('btnModeFile');
             const btnPaste = document.getElementById('btnModePaste');
@@ -190,35 +275,38 @@
                 btnFile.classList.remove('text-slate-400');
                 btnPaste.classList.remove('bg-brand-500', 'text-white');
                 btnPaste.classList.add('text-slate-400');
-                
+
                 containerFile.classList.remove('hidden');
                 containerFile.classList.add('block');
                 containerPaste.classList.remove('block');
                 containerPaste.classList.add('hidden');
-                
+
                 pasteInput.value = '';
             } else {
                 btnPaste.classList.add('bg-brand-500', 'text-white');
                 btnPaste.classList.remove('text-slate-400');
                 btnFile.classList.remove('bg-brand-500', 'text-white');
                 btnFile.classList.add('text-slate-400');
-                
+
                 containerPaste.classList.remove('hidden');
                 containerPaste.classList.add('block');
                 containerFile.classList.remove('block');
                 containerFile.classList.add('hidden');
-                
+
                 csvInput.value = '';
                 const nameSpan = containerFile.querySelector('.file-name');
-                if (nameSpan) nameSpan.innerText = 'Seleccionar .CSV o .TXT';
+                if (nameSpan) nameSpan.innerText = 'Seleccionar CSV, TXT o Excel';
+                csvInput.setCustomValidity('');
+                syncPublication();
             }
         }
 
         function updateUI(input, boxId, iconId) {
+            input.setCustomValidity('');
             const box = document.getElementById(boxId);
             const icon = document.getElementById(iconId);
             const span = box.querySelector('.file-name');
-            
+
             if (input.files && input.files.length > 0) {
                 if (input.files.length === 1) {
                     span.textContent = input.files[0].name;
@@ -234,7 +322,17 @@
             }
         }
 
-        document.getElementById('uploadForm').addEventListener('submit', function() {
+        document.getElementById('uploadForm').addEventListener('submit', function(event) {
+            if(publish?.checked){
+                const field=n=>this.elements.namedItem(n);
+                const team=field('equipo').value, file=field('excelFiles').files[0]?.name||'';
+                const words=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+                const matches=(' '+words(file)+' ').includes(' '+words(team)+' ');
+                const warning=matches?'':'Atención. El nombre del Excel no coincide con la tutora seleccionada. Verifica el archivo.\n\n';
+                if(!confirm(warning+'¿Publicar para '+team+' en '+field('plataforma').value+' con cierre '+field('cierre').value+'?\n\nExcel: '+file+'\nReporte: '+field('csvFiles').files[0].name+'\n\nSi ya hay una publicación para este equipo, aplicación y lunes, se conservará la anterior como versión recuperable.')){
+                    event.preventDefault();return;
+                }
+            }
             const btn = document.getElementById('submitBtn');
             btn.innerHTML = '<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> PROCESANDO...';
             btn.classList.add('opacity-75', 'cursor-not-allowed');

@@ -46,62 +46,31 @@ import java.util.Set;
 @SessionAttributes("comparisonResult")
 public class FileComparisonController {
 
-    private static final String CONTRASEÑA_HISTORICO = "Doblett2025";
-
     @Autowired
     private FileComparisonService fileComparisonService;
 
     @Autowired
     private HistoricoService historicoService;
 
+    @org.springframework.beans.factory.annotation.Value("${IMPERIUM_ADMIN_PASSWORD:}")
+    private String adminPassword;
+    @Autowired private com.link.comparar.service.PanelService panel;
+
+    @GetMapping("/panel")
+    public String panelPage(){return "panel";}
+
     @GetMapping("/")
-    public String index() {
+    public String index(Model model,HttpSession session) {
+        if(PanelController.admin(session))
+            model.addAttribute("equipos",panel.jdbc().queryForList("select team from p_team where active order by team",String.class));
         return "index";
-    }
-
-    /**
-     * Muestra la página de login para el histórico
-     */
-    @GetMapping("/historico/login")
-    public String mostrarLoginHistorico(Model model,
-            @RequestParam(value = "error", required = false) String error) {
-        if (error != null) {
-            model.addAttribute("error", "Contraseña incorrecta. Intenta de nuevo.");
-        }
-        return "historico-login";
-    }
-
-    /**
-     * Procesa la autenticación del histórico
-     */
-    @PostMapping("/historico/auth")
-    public String autenticarHistorico(
-            @RequestParam("contraseña") String contraseña,
-            HttpSession session,
-            RedirectAttributes redirectAttributes) {
-
-        // Validar contraseña en el servidor (seguro, no visible)
-        if (contraseña != null && contraseña.equals(CONTRASEÑA_HISTORICO)) {
-            // Marcar como autenticado en la sesión
-            session.setAttribute("historicoAutenticado", true);
-            return "redirect:/historico";
-        } else {
-            redirectAttributes.addFlashAttribute("error", "true");
-            return "redirect:/historico/login";
-        }
-    }
-
-    /**
-     * Cierra sesión del histórico
-     */
-    @GetMapping("/historico/logout")
-    public String cerrarSesionHistorico(HttpSession session) {
-        session.removeAttribute("historicoAutenticado");
-        return "redirect:/historico/login";
     }
 
     @PostMapping("/compare")
     public String compareFiles(
+            @RequestParam(defaultValue="") String equipo,
+            @RequestParam(defaultValue="") String cierre,
+            @RequestParam(defaultValue="") String plataforma,
             @RequestParam(value = "csvFiles", required = false) MultipartFile[] csvFiles,
             @RequestParam("excelFiles") MultipartFile[] excelFiles,
             @RequestParam(value = "salsaPastedText", required = false) String salsaPastedText,
@@ -124,7 +93,7 @@ public class FileComparisonController {
         }
 
         // Validar periodo de comparación
-        if (periodoComparacion == null || periodoComparacion.trim().isEmpty()) {
+        if (equipo.isBlank() && (periodoComparacion == null || periodoComparacion.trim().isEmpty())) {
             redirectAttributes.addFlashAttribute("error",
                     "Por favor, ingresa un nombre/fecha para identificar esta comparación.");
             return "redirect:/";
@@ -186,10 +155,20 @@ public class FileComparisonController {
 
         try {
             // Comparar archivos (el service ahora acepta múltiples archivos)
-            ComparisonResult result = fileComparisonService.compareFiles(csvFiles, excelFiles);
+            boolean publicar = !equipo.isBlank();
+            if(publicar && (!PanelController.admin(session) || csvFiles.length!=1 || excelFiles.length!=1 || cierre.isBlank()))
+                throw new IllegalArgumentException("Entra como administradora y selecciona un reporte, un Excel de tutora y un lunes.");
+            ComparisonResult result = fileComparisonService.compareFiles(csvFiles, excelFiles, publicar?plataforma:null);
 
             // Guardar automáticamente registros con ingresos en el histórico con el periodo
-            historicoService.guardarRegistrosConIngresos(result.getMatchingRecords(), periodoComparacion.trim());
+            if(publicar){
+                periodoComparacion = cierre+" · "+plataforma+" · "+equipo;
+                panel.registrar(result,equipo,plataforma,com.link.comparar.service.PanelService.monday(cierre),periodoComparacion);
+            } else {
+                if(periodoComparacion.trim().matches(".* · (SALSA|LIVEJOY|OLIVE) · .*"))
+                    throw new IllegalArgumentException("Ese nombre está reservado para el panel.");
+                historicoService.guardarRegistrosConIngresos(result.getMatchingRecords(), periodoComparacion.trim());
+            }
 
             // Guardar periodo en la sesión para actualizar porcentajes después
             session.setAttribute("periodoComparacion", periodoComparacion.trim());
@@ -214,6 +193,8 @@ public class FileComparisonController {
                 }
             }
 
+            if(publicar)model.addAttribute("retainedCount",result.getMatchingRecords().size()-
+                    historicoService.liquidables(periodoComparacion.trim(),result.getMatchingRecords()).size());
             model.addAttribute("result", result);
             model.addAttribute("csvFileName", csvNames.toString());
             model.addAttribute("excelFileName", excelNames.toString());
@@ -245,6 +226,7 @@ public class FileComparisonController {
     @GetMapping("/download/matches")
     public ResponseEntity<byte[]> downloadMatches(
             @SessionAttribute("comparisonResult") ComparisonResult result,
+            jakarta.servlet.http.HttpSession session,
             @RequestParam(defaultValue = "csv") String format) {
         try {
             byte[] data;
@@ -253,13 +235,13 @@ public class FileComparisonController {
 
             switch (format.toLowerCase()) {
                 case "excel":
-                    data = generateExcel(result.getMatchingRecords());
+                    data = generateExcel(historicoService.liquidables((String) session.getAttribute("periodoComparacion"),result.getMatchingRecords()));
                     filename = "coincidencias.xlsx";
                     mediaType = MediaType
                             .parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
                     break;
                 default:
-                    data = generateCsv(result.getMatchingRecords(), "matches");
+                    data = generateCsv(historicoService.liquidables((String) session.getAttribute("periodoComparacion"),result.getMatchingRecords()), "matches");
                     filename = "coincidencias.csv";
                     mediaType = MediaType.parseMediaType("text/csv;charset=UTF-8");
             }
@@ -273,6 +255,7 @@ public class FileComparisonController {
             return ResponseEntity.internalServerError().build();
         }
     }
+    @Autowired private com.link.comparar.service.Publications publications;
     @GetMapping("/download/livejoy-tutora")
     public ResponseEntity<byte[]> downloadLivejoyTutora(
             @SessionAttribute("comparisonResult") ComparisonResult result,
@@ -285,7 +268,7 @@ public class FileComparisonController {
             if (periodo != null) {
                 historicoService.actualizarPorcentajes(periodo, "LIVEJOY", null, porcentaje1, porcentaje2);
             }
-            byte[] data = generateLivejoyTutoraExcel(result.getMatchingRecords(), porcentaje1, porcentaje2);
+            byte[] data = generateLivejoyTutoraExcel(historicoService.liquidables(periodo,result.getMatchingRecords()), porcentaje1, porcentaje2);
             String filename = "livejoy_tutora.xlsx";
             MediaType mediaType = MediaType
                     .parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -311,7 +294,7 @@ public class FileComparisonController {
             if (periodo != null) {
                 historicoService.actualizarPorcentajes(periodo, "SALSA", porcentajeDescuento, null, null);
             }
-            byte[] data = generateSalsaResumenExcel(result.getMatchingRecords(), porcentajeDescuento);
+            byte[] data = generateSalsaResumenExcel(historicoService.liquidables(periodo,result.getMatchingRecords()), porcentajeDescuento);
             String filename = "salsa_resumen.xlsx";
             MediaType mediaType = MediaType
                     .parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -338,7 +321,7 @@ public class FileComparisonController {
             if (periodo != null) {
                 historicoService.actualizarPorcentajes(periodo, "OLIVE", null, p1, p2);
             }
-            byte[] data = generateOliveResumenExcel(result.getMatchingRecords(), p1, p2);
+            byte[] data = generateOliveResumenExcel(historicoService.liquidables(periodo,result.getMatchingRecords()), p1, p2);
             String filename = "olive_resumen.xlsx";
             MediaType mediaType = MediaType
                     .parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
@@ -1693,7 +1676,7 @@ public class FileComparisonController {
         }
 
         try {
-            historicoService.eliminarPorPeriodo(periodo.trim());
+            publications.remove(periodo.trim());
             return ResponseEntity.ok().body("Período eliminado exitosamente");
         } catch (Exception e) {
             return ResponseEntity.status(500).body("Error al eliminar el período: " + e.getMessage());
@@ -1706,11 +1689,12 @@ public class FileComparisonController {
     @DeleteMapping("/historico/limpiar-todo")
     public ResponseEntity<?> limpiarTodoHistorico(@RequestBody(required = false) Map<String, String> request) {
         String password = request != null ? request.get("password") : null;
-        if (password == null || !CONTRASEÑA_HISTORICO.equals(password.trim())) {
+        if (password == null || adminPassword.isBlank() || !adminPassword.equals(password)) {
             return ResponseEntity.status(401).body("Contraseña incorrecta. Se requiere la contraseña del histórico.");
         }
 
         try {
+            if(publications.linked())return ResponseEntity.badRequest().body("Hay nóminas publicadas. Revierte cada publicación desde Control de nómina antes de vaciar el histórico.");
             historicoService.limpiarHistorico();
             return ResponseEntity.ok().body("Histórico limpiado exitosamente");
         } catch (Exception e) {
@@ -1809,6 +1793,8 @@ public class FileComparisonController {
             @RequestParam(value = "q", defaultValue = "") String q,
             @RequestParam(value = "page", defaultValue = "1") int page,
             @RequestParam(value = "size", defaultValue = "50") String size,
+            @RequestParam(value = "sort", defaultValue = "fechaRegistro") String sort,
+            @RequestParam(value = "dir", defaultValue = "desc") String dir,
             @RequestParam(value = "descuento", defaultValue = "60") double descuento,
             @RequestParam(value = "p1", defaultValue = "12") double p1,
             @RequestParam(value = "p2", defaultValue = "40") double p2,
@@ -1822,9 +1808,44 @@ public class FileComparisonController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Plataforma no válida");
         }
 
-        List<HistoricoIngreso> registros = historicoService.obtenerTodosLosRegistros();
-        List<Map<String, Object>> filas = construirFilasPorSheet(registros, descuento, p1, p2, oliveP1, oliveP2)
+        // Limitar en H2 las páginas normales. Los valores derivados y la búsqueda sin
+        // tildes requieren evaluar el conjunto filtrado antes de dividirlo en páginas.
+        var fields=Map.ofEntries(Map.entry("id","identificacion"),Map.entry("nombre","nombreCompleto"),
+                Map.entry("usuario","nombreCompleto"),Map.entry("nombreStreamers","nombreCompleto"),
+                Map.entry("totalCoins","totalMonedas"),Map.entry("montoDolares","monedas"),
+                Map.entry("monedas","monedas"),Map.entry("nivel","nivel"),Map.entry("recompensa","recompensaEvento"),
+                Map.entry("pagoAgencia","bonoAgencia"),Map.entry("bonusRevenue","bonusRevenue"),
+                Map.entry("nombreTutora","nombreTutora"),Map.entry("periodo","periodoComparacion"),
+                Map.entry("fechaRegistro","fechaRegistro"));
+        boolean derived=sort.equals("tutora")||sort.equals("pagoTutora");
+        int limit;
+        try{limit=Math.min(500,Math.max(1,Integer.parseInt(size)));}
+        catch(NumberFormatException ex){limit=TAMANO_PAGINA_HISTORICO;}
+        boolean direct=!derived&&q.isBlank()&&!"all".equalsIgnoreCase(size);
+        var order=org.springframework.data.domain.Sort.by("asc".equals(dir)?
+                org.springframework.data.domain.Sort.Direction.ASC:org.springframework.data.domain.Sort.Direction.DESC,
+                fields.getOrDefault(sort,"fechaRegistro")).and(org.springframework.data.domain.Sort.by("id"));
+        var request=direct?org.springframework.data.domain.PageRequest.of(Math.min(Math.max(1,page)-1,Integer.MAX_VALUE/limit),limit,order)
+                :org.springframework.data.domain.Pageable.unpaged(order);
+        var result=historicoService.paginaPlataforma(tab.toUpperCase(java.util.Locale.ROOT),periodo,request);
+        if(direct&&result.getTotalPages()>0&&request.getPageNumber()>=result.getTotalPages()){
+            result=historicoService.paginaPlataforma(tab.toUpperCase(java.util.Locale.ROOT),periodo,
+                org.springframework.data.domain.PageRequest.of(result.getTotalPages()-1,limit,order));
+        }
+        List<Map<String, Object>> filas = construirFilasPorSheet(result.getContent(), descuento, p1, p2, oliveP1, oliveP2)
                 .get(tab.toUpperCase());
+        if(direct){
+            model.addAttribute(tab+"Records",filas);
+            model.addAttribute(tab+"Count",result.getTotalElements());
+            response.setHeader("X-Total-Count",Long.toString(result.getTotalElements()));
+            response.setHeader("X-Page",Integer.toString(result.isEmpty()?1:result.getNumber()+1));
+            response.setHeader("Cache-Control","no-store");
+            return "historico :: filas-"+tab;
+        }
+        if(derived){
+            java.util.Comparator<Map<String,Object>> c=java.util.Comparator.comparingDouble(r->((Number)r.get("tutora")).doubleValue());
+            filas.sort("asc".equals(dir)?c:c.reversed());
+        }
 
         // Filtro por período (igual que antes en el navegador: coincidencia exacta)
         if (periodo != null && !"all".equals(periodo)) {

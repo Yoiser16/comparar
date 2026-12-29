@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#72152b">
+    <link rel="apple-touch-icon" href="/img/imperium-180.png?v=2">
+    <script defer src="/pwa.js"></script>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Informe por tutora</title>
+    <style>
+        *{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#172c43;font:16px system-ui,sans-serif}main{max-width:1080px;margin:36px auto;padding:0 24px}a{color:#146675}h1{font-size:30px;margin-bottom:8px}h2{font-size:19px}p{line-height:1.6}.panel{background:white;border:1px solid #d9e2eb;border-radius:12px;padding:24px;margin:20px 0}label{font-weight:600}select,input[type=text],input[type=date]{font:inherit;padding:10px;border:1px solid #9caebe;border-radius:6px;max-width:100%}select{width:100%;margin-top:10px}button{font:inherit;font-weight:650;background:#176776;color:white;border:0;border-radius:7px;padding:12px 20px;cursor:pointer}button:hover{background:#124d59}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d98b00;outline-offset:3px}.muted{color:#4d6074;font-size:14px}.warning{background:#fff5d9;padding:16px;border-left:4px solid #bc7800}.error{background:#fff0ef;color:#8d2121;padding:16px}.table{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:12px;border-bottom:1px solid #dde4ec}th{background:#edf3f5}input[type=checkbox]{width:20px;height:20px;accent-color:#176776}.footer{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:20px}details{margin:16px 0}summary{cursor:pointer;font-weight:600}fieldset{border:0;padding:0;margin:0}.nowrap{white-space:nowrap}@media(max-width:600px){main{padding:0 12px;margin-top:20px}.panel{padding:16px}h1{font-size:25px}}
+    </style>
+<link rel="stylesheet" href="/appearance.css?v=4">
+<script src="/appearance.js?v=2"></script>
+</head>
+<body data-view="informe-tutora"><main>
+    <imperium-theme></imperium-theme><a href="/historico">← Volver al histórico</a>
+    <h1>Informe por tutora</h1>
+    <p>Resumen de nómina, progreso mensual y chicas para seguimiento. Descarga el Excel y envíalo a la tutora.</p>
+    <div th:if="${error}" class="error" role="alert" th:text="${error}"></div>
+    <form method="get" class="panel">
+        <label for="tutora">1. Elige la tutora</label>
+        <select id="tutora" name="tutora" required>
+            <option value="">Selecciona una tutora…</option>
+            <option th:each="t : ${tutoras}" th:value="${t}" th:text="${t}" th:selected="${t == tutora}"></option>
+        </select>
+        <p th:if="${#sets.isEmpty(tutoras)}">Todavía no hay nóminas en el histórico.</p>
+        <div class="footer"><button type="submit">Ver sus nóminas</button></div>
+    </form>
+    <form method="post" action="/historico/informe-tutora" class="panel" th:if="${!#strings.isEmpty(tutora)}">
+        <input type="hidden" name="tutora" th:value="${tutora}">
+        <h2>2. Selecciona las nóminas del informe</h2>
+        <p>Incluye todas las aplicaciones de la semana actual, la semana anterior y las semanas transcurridas del mismo mes. El lunes más reciente que selecciones será la semana actual.</p>
+        <p class="muted">Si el archivo se cargó un lunes, usamos esa fecha como propuesta. Corrígela si corresponde a otra semana. Las fechas se usan solo para este informe.</p>
+        <div th:if="${sinTutora}" class="warning">
+            <p>Estos registros no tienen tutora identificada. Selecciona únicamente los períodos que pertenecen a la destinataria. Si un período mezcla varias tutoras sin identificar, corrige el archivo de origen antes de generar el informe.</p>
+            <label for="destinataria">Nombre de la tutora destinataria</label>
+            <input id="destinataria" name="destinataria" type="text" required maxlength="150" th:value="${destinataria}">
+        </div>
+        <details><summary>Cómo se cuentan las chicas</summary>
+            <p>Se cuenta cada ID una vez por aplicación y semana, aunque el importe sea cero. El total suma aplicaciones y puede contar a la misma persona en más de una. Figurar en una nómina no confirma que el pago se haya realizado.</p>
+            <p>Solo se señalan ausencias entre aplicaciones con nóminas seleccionadas en ambos lunes. Una ausencia también puede deberse a un cambio de tutora. No se guardan notas de seguimiento.</p>
+        </details>
+        <div class="table"><table>
+            <thead><tr><th>Incluir</th><th>Período</th><th>Aplicación</th><th>Lunes de cierre</th></tr></thead>
+            <tbody><tr th:each="p, it : ${periodos}">
+                <td><input type="checkbox" name="seleccion" th:value="${it.index}" th:attr="aria-label=${'Incluir ' + p.nombre + ' ' + p.app}" th:checked="${seleccionados != null and seleccionados.contains('' + it.index)}"></td>
+                <td><span th:text="${p.nombre}"></span><input type="hidden" th:name="${'periodo_' + it.index}" th:value="${p.clave}"></td>
+                <td th:text="${p.app}"></td>
+                <td><input type="date" th:name="${'fecha_' + it.index}" th:value="${valores != null ? valores.get('fecha_' + it.index) : p.fecha}" th:attr="aria-label=${'Lunes de cierre de ' + p.nombre + ' ' + p.app}"></td>
+            </tr></tbody>
+        </table></div>
+        <div class="footer"><span class="muted">Excel con resumen, evolución, seguimiento y detalle de las nóminas.</span><button type="submit">Descargar informe Excel</button></div>
+    </form>
+</main></body></html>

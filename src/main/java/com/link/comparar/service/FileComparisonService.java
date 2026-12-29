@@ -139,7 +139,7 @@ public class FileComparisonService {
                             if (isOliveFile) {
                                 if (displayName.equals("Puntos Canjeables") ||
                                         displayName.equals("Ingresos Streamer") ||
-                                        displayName.equals("Nivel") ||
+                                        displayName.equals("Nivel") || displayName.equals("Tasa Olive") ||
                                         displayName.equals("Pago Agencia") ||
                                         displayName.equals("Bonus Revenue")) {
                                     data.put(displayName, trimmedValue);
@@ -165,7 +165,7 @@ public class FileComparisonService {
                 }
 
                 FileRecord fileRecord = new FileRecord(cleanId, data, "CSV");
-                records.put(cleanId, fileRecord);
+                if(records.put(cleanId, fileRecord)!=null)fileRecord.markRepeated();
                 logger.debug("CSV Record agregado - ID: {}, Data: {}", cleanId, data);
             }
         }
@@ -289,7 +289,8 @@ public class FileComparisonService {
                     data.put("Bonus Top 100", bonoTopVal.isEmpty() ? "0" : bonoTopVal);
                     data.put("Bono de Agencia $", pagoAgenciaVal.isEmpty() ? "0" : pagoAgenciaVal);
 
-                    records.put(cleanIdVal, new FileRecord(cleanIdVal, data, "CSV"));
+                    FileRecord account=new FileRecord(cleanIdVal, data, "CSV");
+                    if(records.put(cleanIdVal,account)!=null)account.markRepeated();
                 }
             }
         } finally {
@@ -306,6 +307,9 @@ public class FileComparisonService {
      * Extrae registros completos desde un archivo Excel (.xlsx o .xls)
      */
     public Map<String, FileRecord> extractRecordsFromExcel(MultipartFile file) throws IOException {
+        return extractRecordsFromExcel(file, null);
+    }
+    private Map<String, FileRecord> extractRecordsFromExcel(MultipartFile file, String app) throws IOException {
         Map<String, FileRecord> records = new HashMap<>();
 
         // Hojas que deseamos procesar (case-insensitive)
@@ -340,6 +344,7 @@ public class FileComparisonService {
                 Sheet sheet = workbook.getSheetAt(sheetIndex);
                 String sheetName = sheet.getSheetName();
                 String normalizedSheetName = sheetName.toLowerCase(Locale.ROOT).trim();
+                if (app != null && !app.equalsIgnoreCase(normalizedSheetName)) continue;
 
                 if (!normalizedTargets.contains(normalizedSheetName)) {
                     logger.debug("Ignorando hoja '{}' (no está en la lista objetivo)", sheetName);
@@ -412,6 +417,9 @@ public class FileComparisonService {
                         }
 
                         String displayName = getDisplayName(headerName);
+                        if (app != null && "Fecha".equals(displayName) && cell.getCellType() == CellType.NUMERIC
+                                && cell.getNumericCellValue() > 30000 && cell.getNumericCellValue() < 70000)
+                            value = DateUtil.getLocalDateTime(cell.getNumericCellValue()).toLocalDate().toString();
                         if (displayName != null) {
                             // Excluir Balance, Monedas y Total de la hoja SALSA
                             if (normalizedSheetName.equals("salsa") && 
@@ -434,6 +442,7 @@ public class FileComparisonService {
                     if (records.containsKey(cleanId)) {
                         // Merge: evitar perder info si el mismo ID aparece en otra hoja.
                         FileRecord existing = records.get(cleanId);
+                        if(app!=null)existing.markRepeated();
                         Map<String, String> existingData = existing.getData();
                         // Añadir solo campos nuevos (prefijando si ya existe la clave)
                         for (Map.Entry<String, String> entry : data.entrySet()) {
@@ -471,6 +480,9 @@ public class FileComparisonService {
      * Compara múltiples archivos CSV y Excel
      */
     public ComparisonResult compareFiles(MultipartFile[] csvFiles, MultipartFile[] excelFiles) throws IOException {
+        return compareFiles(csvFiles, excelFiles, null);
+    }
+    public ComparisonResult compareFiles(MultipartFile[] csvFiles, MultipartFile[] excelFiles, String app) throws IOException {
         // Combinar todos los registros CSV (fusionando datos de IDs duplicados)
         Map<String, FileRecord> csvRecords = new HashMap<>();
         for (MultipartFile csvFile : csvFiles) {
@@ -508,7 +520,7 @@ public class FileComparisonService {
         for (MultipartFile excelFile : excelFiles) {
             if (excelFile != null && !excelFile.isEmpty()) {
                 logger.info("Procesando archivo Excel: {}", excelFile.getOriginalFilename());
-                Map<String, FileRecord> records = extractRecordsFromExcel(excelFile);
+                Map<String, FileRecord> records = extractRecordsFromExcel(excelFile, app);
 
                 // Fusionar registros en lugar de sobrescribir
                 for (Map.Entry<String, FileRecord> entry : records.entrySet()) {
@@ -591,6 +603,10 @@ public class FileComparisonService {
 
         ComparisonResult result = new ComparisonResult(matchingList, onlyInCsvList, onlyInExcelList);
         result.setMatchingRecords(matchingRecords);
+        if (app != null) {
+            result.setCsvRecordsMap(csvRecords);
+            result.setExcelRecordsMap(excelRecords);
+        }
 
         return result;
     }
@@ -941,6 +957,10 @@ public class FileComparisonService {
 
         // Campos relacionados con monedas/balance
         displayNames.put("total coins", "Total de Monedas");
+        displayNames.put("ingresos", "Ingresos");
+        displayNames.put("income", "Ingresos");
+        displayNames.put("numero", "WhatsApp");
+        displayNames.put("número", "WhatsApp");
         displayNames.put("coins", "Monedas");
         displayNames.put("balance", "Balance");
         displayNames.put("total balance", "Balance Total");
@@ -953,6 +973,7 @@ public class FileComparisonService {
         displayNames.put("redeemable points", "Puntos Canjeables");
         displayNames.put("redeemable level", "Nivel Canjeable");
         displayNames.put("level", "Nivel");
+        displayNames.put("exchange rate", "Tasa Olive");
         displayNames.put("streamers income", "Ingresos Streamer");
         displayNames.put("agency payment", "Pago Agencia");
         displayNames.put("bonus revenue", "Bonus Revenue");
@@ -1000,6 +1021,65 @@ public class FileComparisonService {
 
 
 
+    private static final Pattern SALSA_ID = Pattern.compile("(?i)^(.*?)\\bID\\s*:?\\s*(\\d{5,})\\s*$");
+
+    private static int salsaColumn(List<String> headers, String... aliases) {
+        for (String alias : aliases) {
+            int index = headers.indexOf(alias);
+            if (index > 0 && headers.lastIndexOf(alias) == index) return index;
+        }
+        throw new IllegalArgumentException("Revisa la columna " + aliases[0] + " de Salsa. Copia la tabla completa o carga el Excel.");
+    }
+
+    private static String salsaValue(String value) {
+        String number = value.replace("$", "").replace("\u00a0", "").trim();
+        if (!number.matches("(?:\\d+|\\d{1,3}(?:,\\d{3})+)(?:\\.\\d+)?"))
+            throw new IllegalArgumentException("Hay un valor incompleto o inválido en Salsa. Vuelve a copiar la tabla o carga el Excel.");
+        return number.replace(",", "");
+    }
+
+    // Salsa can put the name, ID and remaining cells on three separate lines.
+    private Map<String, FileRecord> readSalsaTable(String[] lines, int header) {
+        var columns = Arrays.stream(lines[header].strip().split("\\t"))
+                .map(v -> v.strip().toUpperCase(Locale.ROOT).replaceAll("\\s+", " ")).toList();
+        int coins = salsaColumn(columns, "TOTAL COINS", "TOTAL DE MONEDAS", "TOTAL MONEDAS");
+        int bonus = salsaColumn(columns, "BONO TOP", "BONUS TOP", "BONO TOP 100", "BONUS TOP 100");
+        int agency = salsaColumn(columns, "PAGO AGENCIA", "AGENCY PAYMENT");
+        Map<String, FileRecord> records = new HashMap<>();
+        String previous = "";
+        for (int i = header + 1; i < lines.length; i++) {
+            if (lines[i].isBlank()) continue;
+            String[] cells = lines[i].split("\\t", -1);
+            Matcher id = SALSA_ID.matcher(cells[0].strip());
+            if (!id.matches()) {
+                previous = cells.length == 1 ? cells[0].strip() : "";
+                continue;
+            }
+            String key = cleanId(id.group(2));
+            String name = id.group(1).strip();
+            if (name.isEmpty()) name = previous;
+            previous = "";
+            int offset = 0;
+            if (cells.length == 1) {
+                while (++i < lines.length && lines[i].isBlank()) { }
+                cells = i < lines.length ? lines[i].split("\\t", -1) : new String[0];
+                offset = 1;
+            }
+            if (cells.length + offset != columns.size())
+                throw new IllegalArgumentException("La fila de Salsa del ID " + key + " está incompleta. Copia la tabla completa o carga el Excel.");
+            Map<String,String> data = new LinkedHashMap<>();
+            data.put("Sheet", "SALSA");
+            data.put("Nombre Completo", name.isEmpty() ? "Streamer " + key : name);
+            data.put("Total de Monedas", salsaValue(cells[coins - offset]));
+            data.put("Bonus Top 100", salsaValue(cells[bonus - offset]));
+            data.put("Bono de Agencia $", salsaValue(cells[agency - offset]));
+            FileRecord record = new FileRecord(key, data, "CSV");
+            if (records.put(key, record) != null) record.markRepeated();
+        }
+        if (records.isEmpty()) throw new IllegalArgumentException("No se encontraron IDs en la tabla de Salsa. Carga el Excel.");
+        return records;
+    }
+
     /**
      * Parsea el texto copiado y pegado directamente de la tabla de SALSA
      */
@@ -1007,6 +1087,11 @@ public class FileComparisonService {
         Map<String, FileRecord> records = new HashMap<>();
         String[] lines = content.split("\\r?\\n");
         
+        for (int h = 0; h < lines.length; h++) {
+            String heading = lines[h].strip().toUpperCase(Locale.ROOT);
+            if (heading.startsWith("NOMBRE STREAMER\t") && heading.contains("MATCH"))
+                return readSalsaTable(lines, h);
+        }
         logger.info("Detectado formato de tabla pegada. Procesando {} líneas...", lines.length);
         
         // Loguear las primeras 60 líneas para depurar en modo debug si es necesario
@@ -1105,7 +1190,7 @@ public class FileComparisonService {
                         }
 
                         FileRecord fileRecord = new FileRecord(cleanId, data, "CSV");
-                        records.put(cleanId, fileRecord);
+                        if(records.put(cleanId,fileRecord)!=null)fileRecord.markRepeated();
                         logger.info("Registro horizontal extraído - ID: {}, Nombre: {}, Monedas: {}, Bono: {}, Pago: {}", 
                             cleanId, nombre, data.get("Total de Monedas"), data.get("Bonus Top 100"), data.get("Bono de Agencia $"));
                     }
@@ -1193,7 +1278,7 @@ public class FileComparisonService {
                     }
                     
                     FileRecord fileRecord = new FileRecord(cleanId, data, "CSV");
-                    records.put(cleanId, fileRecord);
+                    if(records.put(cleanId,fileRecord)!=null)fileRecord.markRepeated();
                     logger.info("Registro extraído - ID: {}, Nombre: {}, Monedas: {}, Bono: {}, Pago: {}", 
                         cleanId, nombre, data.get("Total de Monedas"), data.get("Bonus Top 100"), data.get("Bono de Agencia $"));
                 }

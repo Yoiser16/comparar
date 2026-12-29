@@ -36,3 +36,31 @@ build/
 data/historico.mv.db
 data/historico.trace.db
 data/backups/
+
+# Datos y credenciales locales, incluidos entornos de prueba
+/data/
+*.mv.db
+*.trace.db
+*.lock.db
+*.env
+.env.*
+perfiles.json
+accesos.json
+
+# Material local y exportaciones privadas
+/output/
+/tmp/
+/*.pdf
+/AUDITORIA_PANEL.md
+*.csv
+*.xls
+*.xlsx
+*.xlsm
+*.log
+*.db
+*.bak
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks

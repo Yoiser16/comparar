@@ -22,6 +22,17 @@ public class HistoricoService {
     @Autowired
     private HistoricoIngresoRepository historicoRepository;
 
+    private record Rates(Double discount,Double first,Double second) {
+        static Rates of(HistoricoIngreso row){
+            return new Rates(row.getPorcentajeDescuento(),row.getPorcentaje1(),row.getPorcentaje2());
+        }
+        void restore(HistoricoIngreso row){
+            if(discount!=null)row.setPorcentajeDescuento(discount);
+            if(first!=null)row.setPorcentaje1(first);
+            if(second!=null)row.setPorcentaje2(second);
+        }
+    }
+
     /**
      * Guarda en el histórico aquellos registros que tienen ingresos
      * (Total de Monedas > 0 o cualquier campo de dinero > 0)
@@ -35,6 +46,16 @@ public class HistoricoService {
         // completo)
         List<HistoricoIngreso> registrosExistentes = historicoRepository
                 .findByPeriodoComparacionOrderByFechaRegistroDesc(periodoComparacion);
+        // Una corrección conserva tasas, nunca importes derivados del archivo anterior.
+        record Account(String sheet,String id){}
+        var accounts=new java.util.HashMap<Account,Rates>();
+        var bySheet=new java.util.HashMap<String,java.util.Set<Rates>>();
+        for(var old:registrosExistentes){
+            String platform=normalizeSheet(old.getSheet());
+            Rates rate=Rates.of(old);
+            accounts.putIfAbsent(new Account(platform,old.getIdentificacion()),rate);
+            bySheet.computeIfAbsent(platform,k->new java.util.HashSet<>()).add(rate);
+        }
         if (!registrosExistentes.isEmpty()) {
             historicoRepository.deleteByPeriodoComparacion(periodoComparacion);
             logger.info("Eliminados {} registros anteriores del periodo '{}'", registrosExistentes.size(),
@@ -91,6 +112,11 @@ public class HistoricoService {
                     }
                 }
                 
+                var previous=accounts.get(new Account(normalizeSheet(sheet),id));
+                var rates=bySheet.get(normalizeSheet(sheet));
+                if(previous!=null)previous.restore(historico);
+                else if(rates!=null && rates.size()==1)rates.iterator().next().restore(historico);
+
                 historico.setNombreTutora(nombreTutora);
                 historico.setNivel(nivel);
                 historico.setBonusRevenue(bonusRevenue);
@@ -101,7 +127,7 @@ public class HistoricoService {
                 logger.info("Guardado en histórico: {} - {} (Periodo: {})", id, nombreCompleto, periodoComparacion);
 
             } catch (Exception e) {
-                logger.error("Error al guardar registro en histórico: {}", record.getId(), e);
+                throw new IllegalStateException("No se pudo guardar el período completo. Se canceló la publicación.",e);
             }
         }
 
@@ -111,43 +137,82 @@ public class HistoricoService {
     /**
      * Obtiene todos los registros del histórico ordenados por fecha descendente
      */
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate db;
+
+    // Keep original records and rates intact. Only the selected active publication is payable.
+    private static final String HELD = """
+        from p_sync s
+        join p_member m on m.w=s.w and m.app=s.app and m.sid=s.sid
+        join p_publication v on v.active and v.w=m.w and v.app=m.app and v.team=m.team
+        left join p_choice c on c.w=s.w and c.app=s.app and c.sid=s.sid
+        where (c.team is null or c.team<>m.team)
+          and exists(select 1 from p_member other where other.w=m.w and other.app=m.app
+                     and other.sid=m.sid and other.team<>m.team)
+        """;
+
+    private java.util.Set<Long> excludedIds(){
+        return new java.util.HashSet<>(db.queryForList("""
+            select h.id from historico_ingresos h join (select v.label,s.sid,s.app
+            """+HELD+"""
+            ) blocked on blocked.label=h.periodo_comparacion and blocked.sid=h.identificacion
+                     and upper(trim(h.sheet))=blocked.app
+            """,Long.class));
+    }
+    private List<HistoricoIngreso> liquidables(List<HistoricoIngreso> rows){
+        var excluded=excludedIds();
+        if(!excluded.isEmpty())rows.removeIf(r->excluded.contains(r.getId()));
+        return rows;
+    }
+    public List<FileRecord> liquidables(String period,List<FileRecord> records){
+        if(period==null)return records;
+        var ids=new java.util.HashSet<>(db.queryForList("select s.sid "+HELD+" and v.label=?",String.class,period));
+        return records.stream().filter(r->!ids.contains(r.getId())).toList();
+    }
+
     public List<HistoricoIngreso> obtenerTodosLosRegistros() {
-        return historicoRepository.findAllByOrderByFechaRegistroDesc();
+        return liquidables(historicoRepository.findAllByOrderByFechaRegistroDesc());
+    }
+
+    public org.springframework.data.domain.Page<HistoricoIngreso> paginaPlataforma(String sheet,String periodo,
+            org.springframework.data.domain.Pageable pageable){
+        var excluded=excludedIds();
+        return excluded.isEmpty()?historicoRepository.paginaPlataforma(sheet,periodo,pageable)
+            :historicoRepository.paginaLiquidable(sheet,periodo,excluded,pageable);
     }
 
     /**
      * Busca registros por identificación
      */
     public List<HistoricoIngreso> buscarPorIdentificacion(String identificacion) {
-        return historicoRepository.findByIdentificacion(identificacion);
+        return liquidables(historicoRepository.findByIdentificacion(identificacion));
     }
 
     /**
      * Busca registros por nombre
      */
     public List<HistoricoIngreso> buscarPorNombre(String nombre) {
-        return historicoRepository.findByNombreCompletoContainingIgnoreCase(nombre);
+        return liquidables(historicoRepository.findByNombreCompletoContainingIgnoreCase(nombre));
     }
 
     /**
      * Busca registros por periodo de comparación
      */
     public List<HistoricoIngreso> buscarPorPeriodo(String periodoComparacion) {
-        return historicoRepository.findByPeriodoComparacionOrderByFechaRegistroDesc(periodoComparacion);
+        return liquidables(historicoRepository.findByPeriodoComparacionOrderByFechaRegistroDesc(periodoComparacion));
     }
 
     /**
      * Busca registros por plataforma/sheet
      */
     public List<HistoricoIngreso> buscarPorSheet(String sheet) {
-        return historicoRepository.findBySheetIgnoreCaseOrderByFechaRegistroDesc(sheet);
+        return liquidables(historicoRepository.findBySheetIgnoreCaseOrderByFechaRegistroDesc(sheet));
     }
 
     /**
      * Busca registros por plataforma/sheet y periodo
      */
     public List<HistoricoIngreso> buscarPorSheetYPeriodo(String sheet, String periodoComparacion) {
-        return historicoRepository.findBySheetIgnoreCaseAndPeriodoComparacionOrderByFechaRegistroDesc(sheet, periodoComparacion);
+        return liquidables(historicoRepository.findBySheetIgnoreCaseAndPeriodoComparacionOrderByFechaRegistroDesc(sheet, periodoComparacion));
     }
 
     /**
