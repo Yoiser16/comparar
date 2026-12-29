@@ -57,24 +57,32 @@ public interface HistoricoIngresoRepository extends JpaRepository<HistoricoIngre
     /**
      * Obtiene todos los periodos únicos disponibles
      */
-    @Query("""
-            SELECT h.periodoComparacion FROM HistoricoIngreso h
-            WHERE h.periodoComparacion IS NOT NULL
-            GROUP BY h.periodoComparacion
-            ORDER BY LOWER(h.periodoComparacion) DESC, h.periodoComparacion DESC
-            """)
-    List<String> findDistinctPeriodos();
+    interface PeriodSummary {
+        String getLabel();
+        java.time.LocalDateTime getRegistered();
+        default java.time.LocalDate sortDay() {
+            return com.link.comparar.service.PayrollPeriod.sortDay(getLabel(),getRegistered());
+        }
+    }
 
-    /**
-     * Obtiene los periodos únicos disponibles para una plataforma/sheet específica
-     */
     @Query("""
-            SELECT h.periodoComparacion FROM HistoricoIngreso h
-            WHERE UPPER(h.sheet) = UPPER(?1) AND h.periodoComparacion IS NOT NULL
-            GROUP BY h.periodoComparacion
-            ORDER BY LOWER(h.periodoComparacion) DESC, h.periodoComparacion DESC
+            select h.periodoComparacion as label, min(h.fechaRegistro) as registered
+            from HistoricoIngreso h where h.periodoComparacion is not null
+            and (?1 is null or upper(h.sheet)=upper(?1))
+            group by h.periodoComparacion
+            order by lower(h.periodoComparacion) desc, h.periodoComparacion desc
             """)
-    List<String> findDistinctPeriodosBySheet(String sheet);
+    List<PeriodSummary> summaries(String sheet);
+
+    default List<String> findDistinctPeriodos() {
+        return findDistinctPeriodosBySheet(null);
+    }
+
+    default List<String> findDistinctPeriodosBySheet(String sheet) {
+        var days = new java.util.LinkedHashMap<String,java.time.LocalDate>();
+        for (var row : summaries(sheet)) days.put(row.getLabel(),row.sortDay());
+        return days.keySet().stream().sorted(java.util.Comparator.comparing(days::get).reversed()).toList();
+    }
 
     /**
      * Verifica si ya existe un registro para una identificación en un periodo

@@ -32,6 +32,7 @@ final class WeeklyPage {
                 case "Cobraron" -> paid(b);
                 case "Dos semanas sin cobrar" -> twoWeeks;
                 case "Cobró en otra aplicación" -> stoppedHere;
+                case "Reintegros" -> state.startsWith("Reintegro ");
                 case "Ingresos por aplicación" -> appEntry;
                 case "Nuevas" -> fresh;
                 case "Nuevas con cobro" -> fresh&&converted;
@@ -133,12 +134,19 @@ final class WeeklyPage {
         var overall=new WeeklyPage(service,scope,scope==null?"":scope,"",day);
         boolean complete=overall.gaps(day,globalLoads,expected).isEmpty();
         boolean bothComplete=complete&&overall.gaps(day.minusWeeks(1),globalLoads,expected).isEmpty();
+        var paidApps=new HashSet<String>();
+        var simultaneous=new HashSet<String>();
+        for(var row:now)if(paid(row)){
+            String key=str(row,"APP")+":"+str(row,"PERSON");
+            if(!paidApps.add(key))simultaneous.add(key);
+        }
         var payers=people(now);
         var last=people(before);
         var known=rows.stream().filter(r->r.get("JOINED")!=null&&str(r,"JOINED").compareTo(previous)<0
             ||str(r,"W").equals(previous)&&paid(r)).map(r->str(r,"PERSON")).collect(Collectors.toSet());
         // A roster or payment predating this week counts even outside the selected app.
         var existingAccounts=new HashSet<String>();
+        var knownApps=new HashSet<String>();
         db.query("""
             select distinct m.app,m.sid,coalesce(l.person,m.app||':'||m.sid)
             from p_member m left join p_link l on l.app=m.app and l.sid=m.sid
@@ -146,6 +154,7 @@ final class WeeklyPage {
             """,rs->{
                 existingAccounts.add(rs.getString(1)+":"+rs.getString(2));
                 known.add(rs.getString(3));
+                knownApps.add(rs.getString(1)+":"+rs.getString(3));
             },day,day,day.minusWeeks(1));
         var historical=new HashSet<String>();
         var trends=new TreeMap<String,Set<String>>();
@@ -172,6 +181,7 @@ final class WeeklyPage {
         db.query(historySql,rs->{
                 // Los pagos previos de una identidad vinculada impiden contarla como alta otra vez.
                 known.add(rs.getString(5));
+                knownApps.add(rs.getString(2)+":"+rs.getString(5));
                 existingAccounts.add(rs.getString(2)+":"+rs.getString(3));
                 if(!app.isEmpty()&&!app.equals(rs.getString(2)))return;
                 historical.add(rs.getString(2)+":"+rs.getString(3));
@@ -197,6 +207,8 @@ final class WeeklyPage {
             var a=prev.get(k);var b=current.get(k);
             boolean live="SUPERLIVE".equals(r.get("APP")),can=comparable.contains(r.get("APP"));
             boolean appEntry=b!=null&&str(b,"JOINED").compareTo(previous)>=0&&str(b,"JOINED").compareTo(day.toString())<0&&!existingAccounts.contains(b.get("APP")+":"+b.get("SID"));
+            boolean rejoined=appEntry&&knownApps.contains(b.get("APP")+":"+b.get("PERSON"));
+            if(rejoined)appEntry=false;
             boolean fresh=appEntry&&!known.contains(b.get("PERSON"));
             BigDecimal old=value(a),currentValue=value(b);
             String reason=!can?"Comparación pendiente":old==null?"Sin registro anterior":
@@ -218,7 +230,13 @@ final class WeeklyPage {
             String activity=isActive?"Activa":!complete||uncertain.contains(person)?"Por confirmar":
                 slow.contains(person)?"Actividad intermitente":"Sin cobro registrado";
             boolean stoppedHere=isActive&&!paid(b)&&paid(a)&&can&&ready&&!PanelPages.pendingAmount(b);
+            if(stoppedHere&&paidApps.contains(r.get("APP")+":"+person)){
+                stoppedHere=false;
+                state="Cobró con otro ID";
+            }
             if(stoppedHere)state="Dejó de cobrar aquí";
+            if(rejoined)state=paid(b)?"Reintegro con cobro":"Reintegro sin cobro";
+            if(paid(b)&&simultaneous.contains(r.get("APP")+":"+person))state="Revisar cobros simultáneos";
             BigDecimal from=salsaPay(a),to=salsaPay(b);
             BigDecimal payDelta=reason==null&&from!=null&&to!=null?to.subtract(from):null;
             details.add(new Detail(r,a,b,state,delta,percent(old,delta),from,to,payDelta,reason,fresh,appEntry,payers.contains(r.get("PERSON")),
@@ -235,6 +253,8 @@ final class WeeklyPage {
         filters.add("Fechas por revisar");
         filters.add("Importes pendientes");
         details.forEach(d->{if(!d.state.equals("Activa sin cobro")&&!d.state.equals("Cobró"))filters.add(d.state);});
+        filters.add("Reintegros");
+        if(!simultaneous.isEmpty())filters.add("Revisar cobros simultáneos");
         filters.forEach(f->counts.put(f,details.stream().filter(d->d.accepts(f,"")).map(d->d.r.get("PERSON")).distinct().count()));
         counts.put("Ingresos por aplicación",details.stream().filter(Detail::appEntry).count());
         out.put("idChecks",PanelPages.coincidences(service,now,true).size());
@@ -249,6 +269,7 @@ final class WeeklyPage {
         out.put("salsaCalculated",sum(now.stream().filter(r->Boolean.TRUE.equals(r.get("SALSA_CALCULATED"))).toList(),"USD"));
         out.put("calculated",sum(now.stream().filter(r->paid(r)&&"OLIVE".equals(r.get("APP"))).toList(),"USD"));
         out.put("reported",sum(now.stream().filter(r->paid(r)&&!Boolean.TRUE.equals(r.get("SALSA_CALCULATED"))&&!"OLIVE".equals(r.get("APP"))).toList(),"USD"));
+        if(scope==null)out.put("returnChecks",PanelPages.returns(service,now).size());
         out.put("identityChecks",PanelPages.coincidences(service,now,false).size());
         out.put("unassigned",now.stream().filter(r->paid(r)&&r.get("TEAM")==null).count());
         out.put("commission",sum(now,"COMISION"));

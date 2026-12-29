@@ -143,35 +143,16 @@
     </style>
 <link rel="stylesheet" href="/appearance.css?v=4">
 <script src="/appearance.js?v=2"></script>
+<link rel="stylesheet" href="/office.css?v=1">
 </head>
 <body data-view="historico" class="bg-gray-100 dark:bg-gray-900 text-slate-800 dark:text-slate-200 min-h-screen transition-colors">
 
-    <div class="bg-white dark:bg-gray-800 border-b border-slate-200 dark:border-gray-700 shadow-sm lg:sticky top-0 z-30">
-        <div class="max-w-none mx-auto px-4 sm:px-8 lg:px-12">
-            <div class="flex flex-col lg:flex-row justify-between items-center py-4 gap-4">
-                <div class="flex items-center gap-4 w-full md:w-auto justify-between md:justify-start">
-                    <div class="flex items-center gap-3">
-                        <img src="/img/logo.png" alt="Logo" class="h-12 w-auto rounded-lg border border-slate-200 dark:border-gray-700 shadow-sm">
-                        <div class="h-8 w-px bg-slate-200 dark:bg-gray-700 hidden sm:block"></div>
-                        <h1 class="text-xl md:text-2xl font-bold text-slate-900 dark:text-white uppercase tracking-tight">Histórico de Ingresos</h1>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <a href="javascript:history.back()" class="p-2 rounded-lg bg-slate-100 dark:bg-gray-700 hover:bg-slate-200 dark:hover:bg-gray-600 text-slate-600 dark:text-slate-300 transition-colors" title="Volver a resultados">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-                        </a>
-                        <a href="/" class="p-2 rounded-lg bg-slate-100 dark:bg-gray-700 hover:bg-slate-200 dark:hover:bg-gray-600 text-slate-600 dark:text-slate-300 transition-colors" title="Ir a inicio">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
-                        </a>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-2 text-xs flex-wrap justify-center lg:justify-end">
-                    <a href="/panel" class="h-9 px-3 rounded-lg bg-red-800 text-white font-bold flex items-center">Panel de tutoras</a>
-                    <!-- Dark mode toggle -->
-                    <imperium-theme></imperium-theme>
-
-                    <div class="h-9 px-3 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 rounded-lg border border-emerald-300 dark:border-emerald-800 font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
-                        TOTAL: <span th:text="${#lists.size(registros)}">0</span>
+    <header class="officeTop"><a class="officeLogo" href="/"><img src="/img/imperium-180.png?v=2" alt="">Imperium</a><div class="officeNav"><a href="javascript:history.back()" title="Volver a resultados">Volver</a><a href="/">Comparar archivos</a><a href="/panel">Panel de gestión</a><imperium-theme></imperium-theme><a href="/historico/logout">Salir</a></div></header>
+    <main class="historyDesk">
+    <div class="officeIntro"><div><h1>Histórico de ingresos</h1><p>Consulta las nóminas y compara dos períodos de una aplicación.</p></div>
+    <div class="officeExports">
+    <div class="h-9 px-3 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 rounded-lg border border-emerald-300 dark:border-emerald-800 font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
+                        Registros: <span th:text="${#lists.size(registros)}">0</span>
                     </div>
 
                     <button type="button"
@@ -190,35 +171,8 @@
                         Excel consolidado
                     </a>
 
-                    <button type="button"
-                        th:if="${#lists.size(registros) > 0}"
-                        id="deletePeriodBtn"
-                        onclick="openDeleteSelectedPeriodModal()"
-                        class="h-9 px-3 bg-orange-600 hover:bg-orange-700 disabled:bg-orange-300 disabled:cursor-not-allowed text-white font-bold rounded-lg transition-colors shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                        Eliminar Período
-                    </button>
-
-                    <button type="button"
-                        th:if="${#lists.size(registros) > 0}"
-                        onclick="openDeleteModal()"
-                        class="h-9 px-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-colors shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                        Limpiar Todo
-                    </button>
-
-                    <a href="/historico/logout" class="h-9 px-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-colors shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-                        Cerrar Sesión
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="max-w-none mx-auto px-4 sm:px-8 lg:px-12 py-4 md:py-8">
-
-        <!-- Mensaje de confirmación -->
+                    </div></div>
+    <!-- Mensaje de confirmación -->
         <div th:if="${mensaje}" class="mb-4 bg-green-100 dark:bg-green-900 border border-green-400 dark:border-green-700 text-green-800 dark:text-green-200 px-4 py-3 rounded-lg flex items-center gap-3">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
             <span class="font-medium" th:text="${mensaje}">Mensaje</span>
@@ -231,26 +185,43 @@
         </div>
 
         <!-- Buscador -->
-        <div class="mb-6">
+        <div class="officeSearch">
             <form action="/historico/buscar" method="get" class="grid grid-cols-2 sm:flex gap-2 text-center">
                 <div class="col-span-2 flex-1 relative">
                     <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                         <svg class="h-5 h-5 text-slate-400 dark:text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                     </div>
-                    <input type="text" id="localSearchInput" name="query" th:value="${query}" class="block w-full pl-10 pr-3 py-3 border border-slate-300 dark:border-gray-600 rounded-lg leading-5 bg-white dark:bg-gray-800 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm shadow-sm" placeholder="Buscar por ID o nombre...">
+                    <input type="text" id="localSearchInput" aria-label="Buscar por ID o nombre" name="query" th:value="${query}" class="block w-full pl-10 pr-3 py-3 border border-slate-300 dark:border-gray-600 rounded-lg leading-5 bg-white dark:bg-gray-800 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 text-sm shadow-sm" placeholder="Buscar por ID o nombre...">
                 </div>
                 <button type="submit" class="px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-lg transition-colors shadow-sm">
                     Buscar
                 </button>
                 <a href="/historico" class="px-6 py-3 bg-slate-600 hover:bg-slate-700 text-white font-bold rounded-lg transition-colors shadow-sm">
-                    Ver Todos
+                    Ver todos
                 </a>
-            </form>
+            </form><details class="officeDanger" th:if="${#lists.size(registros) > 0}"><summary>Opciones de eliminación</summary><div><button type="button"
+                        th:if="${#lists.size(registros) > 0}"
+                        id="deletePeriodBtn"
+                        onclick="openDeleteSelectedPeriodModal()"
+                        class="h-9 px-3 bg-orange-600 hover:bg-orange-700 disabled:bg-orange-300 disabled:cursor-not-allowed text-white font-bold rounded-lg transition-colors shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        Eliminar período
+                    </button>
+
+                    <button type="button"
+                        th:if="${#lists.size(registros) > 0}"
+                        onclick="openDeleteModal()"
+                        class="h-9 px-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg transition-colors shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        Limpiar todo
+                    </button>
+
+                    </div></details>
         </div>
 
         <!-- Tabs Navigation -->
         <div class="mb-4 bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-slate-200 dark:border-gray-700">
-            <nav class="flex gap-1 p-2">
+            <nav aria-label="Aplicaciones" class="flex gap-1 p-2">
                 <button onclick="showTab('salsa')" id="tabSalsa" class="tab-button flex-1 px-4 py-3 rounded-lg font-bold text-sm transition-colors bg-amber-600 text-white">
                     SALSA (<span th:text="${salsaCount}">0</span>)
                 </button>
@@ -288,7 +259,7 @@
                     <span class="text-xs font-bold text-amber-700 dark:text-amber-300 uppercase tracking-wide">Períodos SALSA</span>
                     <div class="flex gap-2 flex-wrap items-center" id="periodNavbarSalsa">
                         <button type="button" data-tab="salsa" data-period="all" onclick="selectPeriodFromButton(this)" class="period-button-salsa px-3 py-1.5 rounded-lg font-bold text-xs transition-colors bg-amber-600 text-white">Todos</button>
-                        <button type="button" th:each="periodo, it : ${periodosSalsa}" th:if="${it.index < 10}" th:attr="data-tab='salsa',data-period=${periodo}" th:text="${periodo}" onclick="selectPeriodFromButton(this)" class="period-button-salsa px-3 py-1.5 rounded-lg font-bold text-xs transition-colors bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
+                        <button type="button" th:each="periodo, it : ${periodosSalsa}" th:if="${it.index < 10}" th:attr="data-tab='salsa',data-period=${periodo}" th:text="${periodLabels[periodo] ?: periodo}" onclick="selectPeriodFromButton(this)" class="period-button-salsa px-3 py-1.5 rounded-lg font-bold text-xs transition-colors bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
                         <div th:if="${#lists.size(periodosSalsa) > 10}" class="relative" data-more-wrapper="salsa">
                             <button type="button" id="periodMoreBtnSalsa" onclick="togglePeriodMore('salsa', event)" aria-haspopup="true" aria-expanded="false" class="period-more-btn px-3 py-1.5 rounded-lg font-bold text-xs transition-colors border border-dashed border-slate-300 dark:border-gray-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-gray-700 inline-flex items-center gap-1">
                                 <span class="period-more-label" th:text="'Ver más (' + ${#lists.size(periodosSalsa) - 10} + ')'">Ver más</span>
@@ -297,7 +268,7 @@
                             <div id="periodMorePanelSalsa" class="period-more-panel hidden absolute left-0 top-full mt-2 z-30 w-72 max-w-[90vw] bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-lg shadow-lg p-2">
                                 <p class="px-1 pb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Períodos anteriores</p>
                                 <div class="flex flex-col gap-1 max-h-64 overflow-y-auto">
-                                    <button type="button" th:each="periodo, it : ${periodosSalsa}" th:if="${it.index >= 10}" th:attr="data-tab='salsa',data-period=${periodo},data-older='true'" th:text="${periodo}" onclick="selectPeriodFromButton(this)" class="period-button-salsa px-3 py-1.5 rounded-lg font-bold text-xs transition-colors text-left bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
+                                    <button type="button" th:each="periodo, it : ${periodosSalsa}" th:if="${it.index >= 10}" th:attr="data-tab='salsa',data-period=${periodo},data-older='true'" th:text="${periodLabels[periodo] ?: periodo}" onclick="selectPeriodFromButton(this)" class="period-button-salsa px-3 py-1.5 rounded-lg font-bold text-xs transition-colors text-left bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
                                 </div>
                             </div>
                         </div>
@@ -315,14 +286,14 @@
                             <label class="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500">Período A (Anterior)</label>
                             <select name="compPA" required class="w-full px-3 py-2 text-xs font-semibold rounded bg-slate-100 dark:bg-gray-700 border-none text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-amber-500">
                                 <option value="" disabled th:selected="${compPA == null}">Selecciona período...</option>
-                                <option th:each="periodo : ${periodosSalsa}" th:value="${periodo}" th:text="${periodo}" th:selected="${periodo == compPA}"></option>
+                                <option th:each="periodo : ${periodosSalsa}" th:value="${periodo}" th:text="${periodLabels[periodo] ?: periodo}" th:selected="${periodo == compPA}"></option>
                             </select>
                         </div>
                         <div class="flex flex-col gap-1">
                             <label class="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500">Período B (Siguiente)</label>
                             <select name="compPB" required class="w-full px-3 py-2 text-xs font-semibold rounded bg-slate-100 dark:bg-gray-700 border-none text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-amber-500">
                                 <option value="" disabled th:selected="${compPB == null}">Selecciona período...</option>
-                                <option th:each="periodo : ${periodosSalsa}" th:value="${periodo}" th:text="${periodo}" th:selected="${periodo == compPB}"></option>
+                                <option th:each="periodo : ${periodosSalsa}" th:value="${periodo}" th:text="${periodLabels[periodo] ?: periodo}" th:selected="${periodo == compPB}"></option>
                             </select>
                         </div>
                     </div>
@@ -373,7 +344,7 @@
                                 <td class="px-4 py-3 whitespace-nowrap text-sm text-right font-mono text-green-700 dark:text-green-400 font-semibold border border-slate-300 dark:border-gray-600" th:text="${#numbers.formatDecimal(registro.totalCoins, 1, 2)}">0.00</td>
                                 <td class="px-4 py-3 whitespace-nowrap text-sm text-right font-mono text-purple-700 dark:text-purple-400 font-bold border border-slate-300 dark:border-gray-600" th:text="${'$' + #numbers.formatDecimal(registro.tutora, 1, 2)}">$0.00</td>
                                 <td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-gray-600" th:text="${registro.nombreTutora}">-</td>
-                                <td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-gray-600" th:text="${registro.periodo}">-</td>
+                                <td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-gray-600" th:text="${periodLabels[registro.periodo] ?: registro.periodo}">-</td>
                                 <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600 dark:text-slate-400 border border-slate-300 dark:border-gray-600" th:text="${#temporals.format(registro.fechaRegistro, 'dd/MM/yyyy hh:mm a')}">-</td>
                             </tr>
                             <tr id="totalRowSalsa" th:if="${not #lists.isEmpty(salsaRecords)}" class="bg-gray-100 dark:bg-gray-700 font-bold">
@@ -517,7 +488,7 @@
                     <span class="text-xs font-bold text-purple-700 dark:text-purple-300 uppercase tracking-wide">Períodos LIVEJOY</span>
                     <div class="flex gap-2 flex-wrap items-center" id="periodNavbarLivejoy">
                         <button type="button" data-tab="livejoy" data-period="all" onclick="selectPeriodFromButton(this)" class="period-button-livejoy px-3 py-1.5 rounded-lg font-bold text-xs transition-colors bg-purple-600 text-white">Todos</button>
-                        <button type="button" th:each="periodo, it : ${periodosLivejoy}" th:if="${it.index < 10}" th:attr="data-tab='livejoy',data-period=${periodo}" th:text="${periodo}" onclick="selectPeriodFromButton(this)" class="period-button-livejoy px-3 py-1.5 rounded-lg font-bold text-xs transition-colors bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
+                        <button type="button" th:each="periodo, it : ${periodosLivejoy}" th:if="${it.index < 10}" th:attr="data-tab='livejoy',data-period=${periodo}" th:text="${periodLabels[periodo] ?: periodo}" onclick="selectPeriodFromButton(this)" class="period-button-livejoy px-3 py-1.5 rounded-lg font-bold text-xs transition-colors bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
                         <div th:if="${#lists.size(periodosLivejoy) > 10}" class="relative" data-more-wrapper="livejoy">
                             <button type="button" id="periodMoreBtnLivejoy" onclick="togglePeriodMore('livejoy', event)" aria-haspopup="true" aria-expanded="false" class="period-more-btn px-3 py-1.5 rounded-lg font-bold text-xs transition-colors border border-dashed border-slate-300 dark:border-gray-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-gray-700 inline-flex items-center gap-1">
                                 <span class="period-more-label" th:text="'Ver más (' + ${#lists.size(periodosLivejoy) - 10} + ')'">Ver más</span>
@@ -526,7 +497,7 @@
                             <div id="periodMorePanelLivejoy" class="period-more-panel hidden absolute left-0 top-full mt-2 z-30 w-72 max-w-[90vw] bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-lg shadow-lg p-2">
                                 <p class="px-1 pb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Períodos anteriores</p>
                                 <div class="flex flex-col gap-1 max-h-64 overflow-y-auto">
-                                    <button type="button" th:each="periodo, it : ${periodosLivejoy}" th:if="${it.index >= 10}" th:attr="data-tab='livejoy',data-period=${periodo},data-older='true'" th:text="${periodo}" onclick="selectPeriodFromButton(this)" class="period-button-livejoy px-3 py-1.5 rounded-lg font-bold text-xs transition-colors text-left bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
+                                    <button type="button" th:each="periodo, it : ${periodosLivejoy}" th:if="${it.index >= 10}" th:attr="data-tab='livejoy',data-period=${periodo},data-older='true'" th:text="${periodLabels[periodo] ?: periodo}" onclick="selectPeriodFromButton(this)" class="period-button-livejoy px-3 py-1.5 rounded-lg font-bold text-xs transition-colors text-left bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
                                 </div>
                             </div>
                         </div>
@@ -545,14 +516,14 @@
                             <label class="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500">Período A (Anterior)</label>
                             <select name="compPA" required class="w-full px-3 py-2 text-xs font-semibold rounded bg-slate-100 dark:bg-gray-700 border-none text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-purple-500">
                                 <option value="" disabled th:selected="${compPA == null}">Selecciona período...</option>
-                                <option th:each="periodo : ${periodosLivejoy}" th:value="${periodo}" th:text="${periodo}" th:selected="${periodo == compPA}"></option>
+                                <option th:each="periodo : ${periodosLivejoy}" th:value="${periodo}" th:text="${periodLabels[periodo] ?: periodo}" th:selected="${periodo == compPA}"></option>
                             </select>
                         </div>
                         <div class="flex flex-col gap-1">
                             <label class="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500">Período B (Siguiente)</label>
                             <select name="compPB" required class="w-full px-3 py-2 text-xs font-semibold rounded bg-slate-100 dark:bg-gray-700 border-none text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-purple-500">
                                 <option value="" disabled th:selected="${compPB == null}">Selecciona período...</option>
-                                <option th:each="periodo : ${periodosLivejoy}" th:value="${periodo}" th:text="${periodo}" th:selected="${periodo == compPB}"></option>
+                                <option th:each="periodo : ${periodosLivejoy}" th:value="${periodo}" th:text="${periodLabels[periodo] ?: periodo}" th:selected="${periodo == compPB}"></option>
                             </select>
                         </div>
                     </div>
@@ -607,7 +578,7 @@
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap text-sm text-right font-mono text-purple-700 dark:text-purple-400 font-bold border border-slate-300 dark:border-gray-600" th:text="${'$' + #numbers.formatDecimal(registro.tutora, 1, 2)}">$0.00</td>
                                 <td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-gray-600" th:text="${registro.nombreTutora}">-</td>
-                                <td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-gray-600" th:text="${registro.periodo}">-</td>
+                                <td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-gray-600" th:text="${periodLabels[registro.periodo] ?: registro.periodo}">-</td>
                                 <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600 dark:text-slate-400 border border-slate-300 dark:border-gray-600" th:text="${#temporals.format(registro.fechaRegistro, 'dd/MM/yyyy hh:mm a')}">-</td>
                             </tr>
                             <tr id="totalRowLivejoy" th:if="${not #lists.isEmpty(livejoyRecords)}" class="bg-gray-100 dark:bg-gray-700 font-bold">
@@ -748,7 +719,7 @@
                     <span class="text-xs font-bold text-green-700 dark:text-green-300 uppercase tracking-wide">Períodos OLIVE</span>
                     <div class="flex gap-2 flex-wrap items-center" id="periodNavbarOlive">
                         <button type="button" data-tab="olive" data-period="all" onclick="selectPeriodFromButton(this)" class="period-button-olive px-3 py-1.5 rounded-lg font-bold text-xs transition-colors bg-green-600 text-white">Todos</button>
-                        <button type="button" th:each="periodo, it : ${periodosOlive}" th:if="${it.index < 10}" th:attr="data-tab='olive',data-period=${periodo}" th:text="${periodo}" onclick="selectPeriodFromButton(this)" class="period-button-olive px-3 py-1.5 rounded-lg font-bold text-xs transition-colors bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
+                        <button type="button" th:each="periodo, it : ${periodosOlive}" th:if="${it.index < 10}" th:attr="data-tab='olive',data-period=${periodo}" th:text="${periodLabels[periodo] ?: periodo}" onclick="selectPeriodFromButton(this)" class="period-button-olive px-3 py-1.5 rounded-lg font-bold text-xs transition-colors bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
                         <div th:if="${#lists.size(periodosOlive) > 10}" class="relative" data-more-wrapper="olive">
                             <button type="button" id="periodMoreBtnOlive" onclick="togglePeriodMore('olive', event)" aria-haspopup="true" aria-expanded="false" class="period-more-btn px-3 py-1.5 rounded-lg font-bold text-xs transition-colors border border-dashed border-slate-300 dark:border-gray-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-gray-700 inline-flex items-center gap-1">
                                 <span class="period-more-label" th:text="'Ver más (' + ${#lists.size(periodosOlive) - 10} + ')'">Ver más</span>
@@ -757,7 +728,7 @@
                             <div id="periodMorePanelOlive" class="period-more-panel hidden absolute left-0 top-full mt-2 z-30 w-72 max-w-[90vw] bg-white dark:bg-gray-800 border border-slate-200 dark:border-gray-700 rounded-lg shadow-lg p-2">
                                 <p class="px-1 pb-2 text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Períodos anteriores</p>
                                 <div class="flex flex-col gap-1 max-h-64 overflow-y-auto">
-                                    <button type="button" th:each="periodo, it : ${periodosOlive}" th:if="${it.index >= 10}" th:attr="data-tab='olive',data-period=${periodo},data-older='true'" th:text="${periodo}" onclick="selectPeriodFromButton(this)" class="period-button-olive px-3 py-1.5 rounded-lg font-bold text-xs transition-colors text-left bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
+                                    <button type="button" th:each="periodo, it : ${periodosOlive}" th:if="${it.index >= 10}" th:attr="data-tab='olive',data-period=${periodo},data-older='true'" th:text="${periodLabels[periodo] ?: periodo}" onclick="selectPeriodFromButton(this)" class="period-button-olive px-3 py-1.5 rounded-lg font-bold text-xs transition-colors text-left bg-slate-100 dark:bg-gray-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-600">Periodo</button>
                                 </div>
                             </div>
                         </div>
@@ -776,14 +747,14 @@
                             <label class="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500">Período A (Anterior)</label>
                             <select name="compPA" required class="w-full px-3 py-2 text-xs font-semibold rounded bg-slate-100 dark:bg-gray-700 border-none text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-green-500">
                                 <option value="">Selecciona período anterior</option>
-                                <option th:each="periodo : ${periodosOlive}" th:value="${periodo}" th:text="${periodo}" th:selected="${periodo == compPA}"></option>
+                                <option th:each="periodo : ${periodosOlive}" th:value="${periodo}" th:text="${periodLabels[periodo] ?: periodo}" th:selected="${periodo == compPA}"></option>
                             </select>
                         </div>
                         <div class="flex flex-col gap-1">
                             <label class="text-[10px] font-bold uppercase text-slate-400 dark:text-slate-500">Período B (Reciente)</label>
                             <select name="compPB" required class="w-full px-3 py-2 text-xs font-semibold rounded bg-slate-100 dark:bg-gray-700 border-none text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-green-500">
                                 <option value="">Selecciona período reciente</option>
-                                <option th:each="periodo : ${periodosOlive}" th:value="${periodo}" th:text="${periodo}" th:selected="${periodo == compPB}"></option>
+                                <option th:each="periodo : ${periodosOlive}" th:value="${periodo}" th:text="${periodLabels[periodo] ?: periodo}" th:selected="${periodo == compPB}"></option>
                             </select>
                         </div>
                     </div>
@@ -841,7 +812,7 @@
                                 <td class="px-4 py-3 whitespace-nowrap text-sm text-right font-mono text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-gray-600" th:text="${'$' + #numbers.formatDecimal(registro.bonusRevenue, 1, 2)}">$0.00</td>
                                 <td class="px-4 py-3 whitespace-nowrap text-sm text-right font-mono text-purple-700 dark:text-purple-400 font-bold border border-slate-300 dark:border-gray-600" th:text="${'$' + #numbers.formatDecimal(registro.pagoTutora, 1, 2)}">$0.00</td>
                                 <td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-gray-600" th:text="${registro.nombreTutora}">-</td>
-                                <td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-gray-600" th:text="${registro.periodo}">-</td>
+                                <td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-gray-600" th:text="${periodLabels[registro.periodo] ?: registro.periodo}">-</td>
                                 <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600 dark:text-slate-400 border border-slate-300 dark:border-gray-600" th:text="${#temporals.format(registro.fechaRegistro, 'dd/MM/yyyy hh:mm a')}">-</td>
                             </tr>
                             <tr id="totalRowOlive" th:if="${not #lists.isEmpty(oliveRecords)}" class="bg-gray-100 dark:bg-gray-700 font-bold">
@@ -995,7 +966,7 @@
         <div id="contentComparar" class="tab-content hidden">
         </div>
 
-    </div>
+    </main>
 
     <!-- Modal de confirmación -->
     <div id="deleteModal" class="fixed inset-0 bg-black/40 dark:bg-black/60 hidden items-center justify-center z-50">
@@ -1008,7 +979,7 @@
                     <h3 class="text-base font-bold text-slate-900 dark:text-white" id="deleteModalTitle">Confirmar eliminación</h3>
                     <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed" id="deleteModalText">¿Deseas continuar?</p>
 
-                    <!-- Campo de Contraseña (solicitado para Limpiar Todo) -->
+                    <!-- Campo de Contraseña (solicitado para Limpiar todo) -->
                     <div id="deletePasswordContainer" class="mt-3.5 hidden">
                         <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1">Contraseña del Histórico</label>
                         <input type="password" id="deletePasswordInput" placeholder="Ingresa tu contraseña..." class="w-full px-3 py-2 text-xs rounded-lg bg-slate-50 dark:bg-gray-700 border border-slate-300 dark:border-gray-600 text-slate-900 dark:text-white focus:ring-2 focus:ring-red-500 focus:outline-none transition-all">
@@ -1160,6 +1131,7 @@
 
         // Tabs functionality
         function showTab(tabName) {
+            document.querySelectorAll('.tab-button').forEach(b=>b.setAttribute('aria-pressed',String(b.id.toLowerCase()==='tab'+tabName)));
             // Hide all tab contents
             document.querySelectorAll('.tab-content').forEach(content => {
                 content.classList.add('hidden');
@@ -1236,6 +1208,31 @@
             if (willOpen) {
                 panel.classList.remove('hidden');
                 if (btn) btn.setAttribute('aria-expanded', 'true');
+                let search=panel.querySelector('input[type=search]');
+                if(!search){
+                    search=document.createElement('input');
+                    search.type='search';
+                    search.placeholder='Buscar en períodos anteriores';
+                    search.setAttribute('aria-label',search.placeholder);
+                    panel.prepend(search);
+                    const empty=document.createElement('p');
+                    empty.textContent='Sin coincidencias';
+                    panel.append(empty);
+                    search.oninput=()=>{
+                        let count=0;
+                        const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+                        panel.querySelectorAll('button[data-period]').forEach(item=>{
+                            item.hidden=!fold(item.textContent).includes(fold(search.value.trim()));
+                            if(!item.hidden)count++;
+                        });
+                        empty.hidden=count>0;
+                    };
+                }
+                search.value='';search.oninput();
+                panel.style.left='0px';
+                const bounds=panel.getBoundingClientRect();
+                panel.style.left=Math.min(0,document.documentElement.clientWidth-bounds.right-14)+'px';
+                search.focus({preventScroll:true});
             }
         }
 
@@ -1283,7 +1280,7 @@
                 button.classList.remove(...active, ...periodIdleClasses);
                 button.classList.add(...(isSelected ? active : periodIdleClasses));
                 if (isSelected && button.getAttribute('data-older') === 'true') {
-                    olderSelected = selectedPeriod;
+                    olderSelected = button.textContent.trim();
                 }
             });
 
@@ -1389,7 +1386,8 @@
 
             if (periodo) {
                 modalTitle.textContent = 'Eliminar período';
-                modalText.textContent = '¿Retirar «'+periodo+'»? Si corresponde a una publicación del panel, se recuperará la versión anterior si existe. Los períodos antiguos solo se retirarán del histórico. Puedes restaurarlos desde Control de nómina → Gestión de publicaciones → Papelera.';
+                const shown = Array.from(document.querySelectorAll('button[data-period]')).find(b=>b.dataset.period===periodo);
+                modalText.textContent = '¿Retirar «'+(shown?.textContent.trim() || periodo)+'»? Si corresponde a una publicación del panel, se recuperará la versión anterior si existe. Los períodos antiguos solo se retirarán del histórico. Puedes restaurarlos desde Control de nómina → Gestión de publicaciones → Papelera.';
                 if (passContainer) passContainer.classList.add('hidden');
                 confirmBtn.onclick = () => eliminarPeriodo(periodo);
             } else {

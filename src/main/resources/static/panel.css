@@ -705,3 +705,10 @@ body button.info-tip:is(:hover,:focus-visible,[aria-expanded=true]){background:#
  #cutRows:not(.wide) td:nth-child(2):before{display:none}
  #cutRows:not(.wide) .opsState{white-space:normal;padding:4px 6px}
 }
+
+#connections form[data-op=link]{display:grid;gap:12px}
+#connections #linkHint{margin:0;line-height:1.5;font-size:.88rem}
+#connections #pairPreview:not(:empty),#connections [role=alert]{padding:12px;border-left:3px solid var(--gold);background:color-mix(in srgb,var(--gold) 9%,transparent);color:inherit;font-size:.9rem}
+#connections #pairPreview:empty{display:none}
+#connections select{width:100%}
+.returnSummary{display:block;padding:12px 16px;margin:12px 0;border-radius:12px;background:color-mix(in srgb,var(--gold) 12%,transparent);border:1px solid var(--gold);color:inherit;text-align:left;line-height:1.5}

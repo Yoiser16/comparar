@@ -1,0 +1,152 @@
+/* Shared administration surfaces. Keep table values and state colors intact. */
+body[data-view]{--o-bg:#faf7f2;--o-surface:white;--o-soft:#fbf8f4;--o-ink:#322029;--o-sub:#705c62;--o-line:#e8ddd2;--o-red:#85172f;--o-mark:#f9e9eb;--o-gold:#c79d54;background:var(--o-bg)!important;color:var(--o-ink);font-family:"Plus Jakarta Sans","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+html.dark body[data-view]{--o-bg:#141215;--o-surface:#1c1a1e;--o-soft:#272429;--o-ink:#fff5f3;--o-sub:#cebfc3;--o-line:#463b41;--o-red:#ffbbca;--o-mark:#452530}
+.officeTop,.officeLogo,.officeNav,.officeIntro,.officeExports,.officeSearch{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.officeTop{justify-content:space-between;border-bottom:1px solid var(--o-line);background:var(--o-surface);padding:12px clamp(16px,4vw,68px)}
+.officeLogo{font:600 29px Georgia;color:var(--o-red);letter-spacing:-1px;gap:10px}
+.officeLogo img{width:52px;height:52px;object-fit:contain}
+.officeNav{gap:9px}
+.officeNav a,.officeHelp summary,.officeDanger summary{font-size:13px;font-weight:600;cursor:pointer}
+.officeNav a{background:var(--o-soft);padding:10px 14px;border:1px solid var(--o-line);border-radius:10px;color:var(--o-red)}
+.officeNav a:last-child,.officeNav a[title]{border-color:transparent;background:none;color:var(--o-sub)}
+.officeNav a:hover{background:var(--o-mark)}
+.compareDesk,.historyDesk{margin:26px auto 40px;width:min(94%,1030px)}
+.historyDesk{width:94%;max-width:1720px}
+.officeIntro{background:radial-gradient(ellipse at 92% 150%,#b75147,transparent 50%),linear-gradient(110deg,#510d22,#8a1b33);padding:24px 30px;border-radius:18px;color:white;gap:20px}
+.officeIntro svg{color:#f7d58e;flex:none}
+.officeIntro h1{font:normal clamp(27px,3vw,35px)/1.15 Georgia;letter-spacing:-.025em}
+.officeIntro p{font-size:14px;color:#fce9e1;margin-top:5px}
+.officeSheet,.officeSearch{margin:18px 0;padding:26px;background:var(--o-surface);border-radius:18px;border:1px solid var(--o-line);box-shadow:0 8px 28px #53211806}
+.officeSheet>div{background:var(--o-mark);color:var(--o-red);border-color:var(--o-red)}
+#uploadForm{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);gap:22px 14px}
+#uploadForm>:is(.officePublish,#reportName,:last-child){grid-column:1/-1}
+#uploadForm>.group{grid-column:span 1}
+#uploadForm>div:has(.rotate-90){grid-column:span 1}
+#uploadForm .rotate-90{background:var(--o-mark)!important;color:var(--o-red)!important}
+.officePublish{padding-bottom:18px;border-bottom:1px solid var(--o-line)}
+#uploadForm .officePublish>label{color:var(--o-ink);font-size:15px}
+#publish{width:19px;height:19px;accent-color:#86182e}
+#uploadForm #publication label,#uploadForm .source-title,#reportName label{color:var(--o-ink);font-size:14px;letter-spacing:normal;text-transform:none}
+#uploadForm #publication :is(input,select),#reportName input,#uploadForm textarea{background:var(--o-soft)!important;color:var(--o-ink)!important;border:1px solid var(--o-line);border-radius:10px;font-size:14px;color-scheme:light}
+.dark #uploadForm #publication :is(input,select){color-scheme:dark}
+#uploadForm #publication p,#reportName p,.officeHelp p{color:var(--o-sub);font-size:13px;line-height:1.6}
+#publication a,#fileWarning{color:var(--o-red)}
+#uploadForm .source-title{min-height:38px;margin-bottom:10px}
+#uploadForm .source-title>div{background:var(--o-soft)!important;border:1px solid var(--o-line);border-radius:10px;padding:3px}
+#uploadForm .source-title button{border-radius:7px;padding:7px 12px;color:var(--o-sub);font-size:12px}
+#uploadForm .source-title button[aria-pressed=true],#uploadForm #submitBtn{background:linear-gradient(110deg,#921c36,#721027)!important;color:white!important}
+#uploadForm :is(#csvBox,#excelBox){min-height:150px;border:1.5px dashed #cbb192;background:var(--o-soft)!important;border-radius:14px;gap:5px}
+#uploadForm :is(#csvBox,#excelBox) :is(svg,span){color:var(--o-red)!important}
+#uploadForm .file-name{font:600 14px "Segoe UI",sans-serif}
+#uploadForm :is(#csvBox,#excelBox):is(.border-solid,:hover){background:var(--o-mark)!important;border:1px solid var(--o-red)}
+#uploadForm textarea{min-height:150px;resize:vertical;padding:14px}
+#uploadForm #submitBtn{border-radius:12px;letter-spacing:0;text-transform:none;font-size:16px;box-shadow:0 4px 12px #62082318}
+#uploadForm #submitBtn:disabled{opacity:.65}
+.officeHelp{border-top:1px solid var(--o-line);margin-top:20px;padding-top:15px}
+.officeHelp summary,.officeDanger summary{color:var(--o-red)}
+.officeHelp p{margin-top:10px}
+body[data-view=index] footer{background:#35101c;border:none}
+.officeExports{margin-left:auto;gap:10px;font-size:13px}
+.officeExports :is(a,button,div){background:#fff8ed!important;color:#6d1529!important;border:1px solid #e7c999;border-radius:9px;height:41px}
+.officeExports svg{color:inherit}
+.officeExports>div{background:transparent!important;color:white!important;border:0}
+.officeExports button:disabled{opacity:.6}
+.officeSearch{padding:14px 18px;justify-content:space-between}
+.officeSearch form{width:min(100%,680px)}
+.officeSearch form>div{min-width:0}
+.officeSearch input,.historyDesk .tab-content form select,.historyDesk .tab-content input[type=number]{background:var(--o-soft);color:var(--o-ink);border:1px solid var(--o-line);border-radius:9px}
+.officeSearch form a,.historyDesk .tab-button:not(.text-white){background:var(--o-soft);color:var(--o-sub);border:1px solid var(--o-line)}
+.officeDanger{position:relative}
+.officeDanger>div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:13px}
+.historyDesk :is(.tab-content>div:not(.hidden),.officeSearch+div:has(nav)){border-radius:14px}
+.historyDesk .tab-content>div:has(>form[action="/historico"]),.historyDesk .tab-content>div:has([id^=periodNavbar]),.historyDesk .tab-content>div:has(input[type=number]){background:var(--o-surface)!important;border:1px solid var(--o-line);padding:15px}
+.historyDesk .tab-content form select{font-size:13px;min-height:41px}
+.historyDesk .tab-content form label{color:var(--o-sub);font-size:12px;text-transform:none;letter-spacing:0}
+.historyDesk .tab-content input[type=number]{min-height:34px}
+.historyDesk [id^=periodNavbar] button{border-radius:8px;font-size:12px;padding:7px 12px}
+.historyDesk :is([id^=periodNavbar],nav) button:not(.text-white){background:var(--o-soft);color:var(--o-ink)}
+body[data-view=historico] .historyDesk :is(.tab-button.text-white,[id^=periodNavbar] button.text-white,button[onclick^="aplicarPorcentajes"],form[action="/historico"] button[type=submit],form[action="/historico/buscar"] button[type=submit]){background:linear-gradient(100deg,#911831,#751329)!important;color:white!important;border-radius:9px}
+.historyDesk .tab-content table :is(th,td){border-color:var(--o-line);padding-block:12px}
+.historyDesk .tab-content table th{color:var(--o-ink);background-color:var(--o-soft);letter-spacing:.03em}
+.historyDesk .tab-content .period-more-panel{max-width:min(86vw,360px)}
+body[data-view] :focus-visible,#uploadForm input[type=file]:focus-visible+label{outline:3px solid var(--o-gold);outline-offset:2px}
+body:is([data-view=result],[data-view=historico-detalle-usuario],[data-view=comparar-historico]) h1{font:normal clamp(23px,3vw,32px) Georgia;letter-spacing:-.02em;text-transform:none}
+body:is([data-view=result],[data-view=historico-detalle-usuario]) h1{color:var(--o-red)}
+@media(max-width:760px){
+ .officeTop{gap:8px;padding:10px 14px}
+ .officeLogo{font-size:24px}
+ .officeLogo img{width:40px;height:40px}
+ .officeNav{gap:6px;width:100%}
+ .officeNav a{padding:8px;font-size:12px}
+ .officeIntro{padding:18px;gap:12px}
+ .officeIntro>svg{width:36px}
+ .officeIntro>div:first-of-type{flex:1;min-width:0}
+ .officeExports{width:100%;margin:0;font-size:12px}
+ .officeExports>div{width:100%;justify-content:start}
+ .officeExports :is(a,button){padding:6px;flex:1}
+ .officeSheet,.officeSearch{padding:15px}
+ .compareDesk,.historyDesk{margin:14px auto}
+ #uploadForm,#uploadForm #publication{grid-template-columns:minmax(0,1fr);gap:14px}
+ #uploadForm>div:has(.rotate-90){display:none}
+ #uploadForm :is(#csvBox,#excelBox){min-height:120px}
+ .historyDesk nav{flex-wrap:wrap}
+ .historyDesk .tab-button{padding:10px 6px;font-size:12px}
+ .historyDesk .tab-content>div:has(>form[action="/historico"]) form{align-items:stretch}
+ .historyDesk .tab-content form select{max-width:100%;min-width:0}
+ .historyDesk .tab-content form .grid>*{min-width:0}
+}
+
+.historyDesk .period-more-panel input{width:100%;padding:10px;background:var(--o-soft);border:1px solid var(--o-line);border-radius:8px;margin-bottom:10px;font-size:13px;color:var(--o-ink)}
+.historyDesk .period-more-panel [hidden]{display:none!important}
+
+html.dark body[data-view=historico] .officeExports>div{background:transparent!important;color:#fff!important}
+@media(max-width:760px){
+ .officeTop{display:grid;grid-template-columns:1fr auto auto;align-items:center}
+ .officeNav{display:contents}
+ .officeNav imperium-theme{grid-area:1/2}
+ .officeNav a:last-child{grid-area:1/3}
+ .officeNav a:not(:last-child){grid-row:2;text-align:center;white-space:nowrap}
+ .officeNav a[title]{grid-column:3}
+ .officeTop:has(a[title]) .officeNav a:not([title]):not(:last-child){grid-column:auto}
+ body[data-view=index] .officeNav a[href="/historico"]{grid-column:2/4}
+ .historyDesk .tab-content button[onclick^="aplicarPorcentajes"]{min-height:40px}
+ .historyDesk .tab-content :is([id^=periodNavbar] button){min-height:36px}
+}
+@media(max-width:354px){
+ .officeNav a:not(:last-child){font-size:11px;padding-inline:4px;white-space:normal}
+ .officeExports :is(a,button){flex-basis:100%}
+}
+@media(max-width:760px){.officeLogo{flex-wrap:nowrap;gap:6px;font-size:21px}.officeLogo img{width:32px;height:36px}.officeTop .officeNav a{padding-inline:6px}}
+
+body[data-view=index] #uploadForm .source-title{flex-direction:column;justify-content:center;text-align:center;gap:8px;width:100%;font-weight:650;font-size:16px}
+#uploadForm .source-title>div,.excelHint{min-height:42px;display:flex;align-items:center}
+.excelHint{font-size:13px;color:var(--o-sub);font-weight:500}
+.reportSummary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:10px 22px;background:var(--o-soft);border:1px solid var(--o-line);border-radius:10px;padding:10px 14px;margin-top:8px}
+.reportPreview{display:grid;gap:2px;align-content:start;min-width:0}
+.reportPreview strong{color:var(--o-ink);overflow-wrap:anywhere}
+body[data-view=index] footer.officeCredit{display:flex;flex-direction:column;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 12px;padding:0 12px 9px;background:#24151e;color:#eee5e8;font:12px/1.4 "Segoe UI",sans-serif;text-align:center}
+.officeCredit a{display:flex;align-items:center;gap:5px;color:inherit}
+.officeCredit img{width:58px;height:58px}
+@media(max-width:420px){body[data-view=index] footer.officeCredit{gap:0 4px;font-size:11px;padding:0 4px 8px}.officeCredit img{width:48px;height:48px}}
+
+/* Confirmación de nómina */
+html:has(#publishReview[open]){overflow:hidden}
+#publishReview{box-sizing:border-box;margin:auto;width:min(490px,94vw);max-height:92dvh;overflow:auto;padding:clamp(16px,4vw,26px);border:1px solid var(--o-line);border-radius:20px;background:var(--o-surface);color:var(--o-ink);box-shadow:0 22px 80px #18071040;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
+#publishReview::backdrop{background:#190b16a8;backdrop-filter:blur(4px)}
+#publishReview header,.reviewActions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#publishReview header{position:static;background:none;padding:0;border:0;box-shadow:none}
+#publishReview small{color:var(--o-red);font-weight:700;text-transform:uppercase;letter-spacing:.13em;font-size:11px}
+#publishReview h2{font:normal 26px/1.25 Georgia;margin:4px 0 0}
+#publishReview section{margin:18px 0;padding:14px;background:var(--o-soft);border-left:3px solid var(--o-gold);border-radius:4px 12px 12px 4px}
+#reviewDates,#reviewWarning{white-space:pre-line}
+#reviewDates{margin-top:5px;color:var(--o-sub)}
+#reviewFiles{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px;font-size:13px}
+#reviewFiles dt{color:var(--o-sub)}
+#reviewFiles dd{margin:0;font-weight:600}
+#reviewWarning{margin-top:16px;padding:12px;color:var(--o-red);background:var(--o-mark);border-radius:10px;font-size:13px}
+.reviewActions{margin-top:20px;padding-top:16px;border-top:1px solid var(--o-line)}
+#publishReview button{background:var(--o-surface);color:var(--o-ink);border:1px solid var(--o-line);border-radius:10px;min-height:44px;padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer}
+#publishReview #reviewClose{font:24px/1 sans-serif;width:44px;flex-shrink:0;border-radius:50%;padding:0}
+#publishReview #reviewAccept{background:#86182e;color:white;border-color:transparent}
+#publishReview button:hover{filter:brightness(.93)}
+@media(max-width:480px){.reviewActions{display:grid;grid-template-columns:1fr}#reviewFiles{grid-template-columns:1fr;gap:3px}#reviewFiles dd+dt{margin-top:7px}}

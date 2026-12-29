@@ -133,7 +133,7 @@ public class PanelPages implements WebMvcConfigurer {
         String kind=args.getOrDefault("view","week");
         String team=scope==null?args.getOrDefault("team",""):scope;
         String app=args.getOrDefault("app",""),q=fold(args.getOrDefault("q",""));
-        if(scope!=null&&Set.of("suggest","issues","dates","amounts","super").contains(kind))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        if(scope!=null&&Set.of("reviewReturns","suggest","issues","dates","amounts","super").contains(kind))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         var result=new HashMap<String,Object>();
         if(kind.equals("notes")||kind.equals("search")){
             notes(result,args,team,app,q,kind,scope);
@@ -152,6 +152,9 @@ public class PanelPages implements WebMvcConfigurer {
             if(id!=null){
                 check(!selected.isEmpty(),"Cuenta no disponible.");
                 var linked=new ArrayList<Map<String,Object>>();
+                var ids=new LinkedHashSet<String>();
+                ids.add(id);
+                var paidClosings=new TreeSet<LocalDate>();
                 var anchor=selected.get(0);
                 String person=str(anchor,"PERSON");
                 if(person.startsWith("P:")){
@@ -161,14 +164,30 @@ public class PanelPages implements WebMvcConfigurer {
                         var accounts=load(new Window(scope,null,close,platform,sid));
                         if(!accounts.isEmpty()){
                             var latest=accounts.get(accounts.size()-1);
-                            if(person.equals(latest.get("PERSON")))linked.add(latest);
+                            if(!person.equals(latest.get("PERSON")))continue;
+                            linked.add(latest);
+                            if(platform.equals(app)){
+                                ids.add(sid);
+                                for(var row:accounts)
+                                    if(paid(row))paidClosings.add(LocalDate.parse(str(row,"W")));
+                            }
                         }
+                    }
+                    if(ids.size()>1){
+                        int consecutive=0;
+                        while(paidClosings.contains(close.minusWeeks(consecutive)))consecutive++;
+                        result.put("continuity",Map.of("through",close.toString(),"weeks",consecutive,"ids",ids.size()));
                     }
                 }
                 result.put("linked",linked);
                 result.put("chart",selected.stream().map(r->Arrays.asList(r.get("W"),r.get("PAID"),value(r))).toList());
-                result.put("comments",service.jdbc().queryForList("select * from p_note where app=? and sid=? and team=? order by seq desc limit 15 offset ?",app,id,team,Math.max(0,intParam(args,"notePage",1)-1)*15L));
-                result.put("commentCount",service.jdbc().queryForObject("select count(*) from p_note where app=? and sid=? and team=?",Integer.class,app,id,team));
+                // Keep notes scoped to the selected team, including after an ID change.
+                var params=new ArrayList<Object>(List.of(app,team));
+                params.addAll(ids);
+                String where=" from p_note where app=? and team=? and sid in ("+String.join(",",Collections.nCopies(ids.size(),"?"))+")";
+                result.put("commentCount",service.jdbc().queryForObject("select count(*)"+where,Integer.class,params.toArray()));
+                params.add(Math.max(0,intParam(args,"notePage",1)-1)*15L);
+                result.put("comments",service.jdbc().queryForList("select *"+where+" order by seq desc limit 15 offset ?",params.toArray()));
             }
             return result;
         }
@@ -216,6 +235,10 @@ public class PanelPages implements WebMvcConfigurer {
         var rows=base.stream().filter(r->(team.isEmpty()||str(r,"TEAM").equals(team))&&(app.isEmpty()||str(r,"APP").equals(app))).toList();
         switch(kind){
 
+            case "reviewReturns" -> {
+                var groups=returns(service,rows).stream().filter(g->g.stream().anyMatch(r->matches(r,q))).toList();
+                page(result,args,groups,g->Arrays.asList(g.get(0).get("NOMBRE"),g.get(1).get("NOMBRE")));
+            }
             case "reviewSalsa" -> assignments(result,args,rows,day,app,"salsa",q);
             case "reviewIds" -> assignments(result,args,rows,day,app,"ids",q);
             case "reviewDates","reviewPhones" -> assignments(result,args,rows,day,app,kind.equals("reviewDates")?"dates":"suggest",q);
@@ -226,7 +249,7 @@ public class PanelPages implements WebMvcConfigurer {
     }
 
     @GetMapping("/vinculos")
-    public Map<String,Object> links(HttpSession session,@RequestParam String app,@RequestParam String id,
+    public Map<String,Object> links(HttpSession session,@RequestParam(defaultValue="false") boolean same,@RequestParam String app,@RequestParam String id,
                                    @RequestParam(defaultValue="") String phone,@RequestParam(defaultValue="") String q){
         if(access.scope(session)!=null)throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         String person=service.jdbc().queryForList("select person from p_link where app=? and sid=?",String.class,app,id)
@@ -238,15 +261,16 @@ public class PanelPages implements WebMvcConfigurer {
                 union all select app,sid,w,null,nombre,null from p_alias
               ) accounts
             ) a left join p_link l on a.app=l.app and a.sid=l.sid
-            where rn=1 and a.app<>? order by a.nombre,a.sid
-            """,app);
+            where rn=1 and not (a.app=? and a.sid=?) order by a.nombre,a.sid
+            """,app,id);
         var linked=candidates.stream().filter(r->person.equals(r.get("PERSON"))).toList();
         var used=linked.stream().map(r->r.get("APP")).collect(Collectors.toSet());
         String search=fold(q);
-        var choices=candidates.stream().filter(r->!used.contains(r.get("APP")))
+        var choices=candidates.stream().filter(r->!person.equals(r.get("PERSON")))
+            .filter(r->same?app.equals(r.get("APP")):!app.equals(r.get("APP"))&&!used.contains(r.get("APP")))
             .filter(r->search.isEmpty()?phone.length()>=9&&phone.equals(str(r,"PHONE").replaceAll("[^0-9]","")):
                     matches(r,search)||fold(str(r,"APP")+" "+str(r,"TEAM")).contains(search))
-            .limit(40).toList();
+            .sorted(Comparator.comparing(r->!search.equals(str(r,"SID")))).limit(40).toList();
         return Map.of("linked",linked,"choices",choices);
     }
 
@@ -350,7 +374,13 @@ public class PanelPages implements WebMvcConfigurer {
         var candidates=rows.stream().filter(r->"SALSA".equals(r.get("APP"))&&paid(r)).toList();
         return coincidences(service,candidates,false);
     }
+    static List<List<Map<String,Object>>> returns(PanelService service,List<Map<String,Object>> rows){
+        return groups(service,rows,false,true);
+    }
     static List<List<Map<String,Object>>> coincidences(PanelService service,List<Map<String,Object>> rows,boolean byId){
+        return groups(service,rows,byId,false);
+    }
+    private static List<List<Map<String,Object>>> groups(PanelService service,List<Map<String,Object>> rows,boolean byId,boolean same){
         Map<String,Set<String>> excluded=new HashMap<>();
         service.jdbc().query("select first_key,second_key from p_distinct_account",rs->{
             excluded.computeIfAbsent(rs.getString(1),key->new HashSet<>()).add(rs.getString(2));
@@ -360,13 +390,13 @@ public class PanelPages implements WebMvcConfigurer {
         for(var r:rows){
             String phone=str(r,"PHONE").replaceAll("[^0-9]","");
             String key=byId?str(r,"SID").trim():phone;
-            if(byId?!key.isBlank():key.length()>=9)phones.computeIfAbsent(key,k->new ArrayList<>()).add(r);
+            if(byId?!key.isBlank():key.length()>=9)phones.computeIfAbsent(same?str(r,"APP")+":"+key:key,k->new ArrayList<>()).add(r);
         }
         var pending=new ArrayList<List<Map<String,Object>>>();
         for(var group:phones.values()){
             if(group.size()<2)continue;
             var visible=group.stream().filter(a->group.stream().anyMatch(b->
-                (!Objects.equals(a.get("APP"),b.get("APP"))||(!byId&&"SALSA".equals(a.get("APP"))&&paid(a)&&paid(b)))&&!Objects.equals(a.get("PERSON"),b.get("PERSON"))
+                (same||!Objects.equals(a.get("APP"),b.get("APP"))||(!byId&&"SALSA".equals(a.get("APP"))&&paid(a)&&paid(b)))&&!Objects.equals(a.get("PERSON"),b.get("PERSON"))
                 &&!excluded.getOrDefault(accountKey(a),Set.of()).contains(accountKey(b)))).toList();
             if(visible.size()>1)pending.add(visible);
         }

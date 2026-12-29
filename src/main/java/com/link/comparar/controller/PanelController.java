@@ -170,7 +170,7 @@ public class PanelController {
             reviewLog.undo(Long.parseLong(b.get("seq")));
             return;
         }
-        if(op!=null&&Set.of("link","unlink","reviewLink","different","resolve").contains(op)){
+        if(op!=null&&Set.of("rejoin","link","unlink","reviewLink","different","resolve").contains(op)){
             if(scope!=null&&!Set.of("reviewLink","different").contains(op))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             reviewLog.record(b,scope,()->{
                 try{applyChange(b,session,scope);}
@@ -255,6 +255,36 @@ public class PanelController {
                 panel.jdbc().update("merge into p_sync key(w,app,sid) values(?,?,?)",w,app,sid);
                 panel.jdbc().update("merge into p_choice key(w,app,sid) values(?,?,?,?)",w,app,sid,team);
             }
+            case "rejoin" -> {
+                String id=b.getOrDefault("otherId","");
+                check(id.length()>0 && !id.equals(sid) && app.equals(b.get("otherApp")),
+                    "Selecciona dos ID diferentes de la misma aplicación.");
+                var db=panel.jdbc();
+                db.queryForList("select team from p_team order by team for update");
+                String left=identity(app,sid),right=identity(app,id);
+                check(left==null || right==null,"Revisa los grupos vinculados antes de unir dos identidades.");
+                String person=left!=null?left:right!=null?right:"P:"+UUID.randomUUID();
+                String added=left==null?sid:id;
+                var accounts=new HashSet<>(db.queryForList("select sid from p_link where person=? and app=?",String.class,person,app));
+                accounts.add(left==null?id:sid);
+                Set<LocalDate> paidDays=new TreeSet<>();
+                for(String existing:accounts){
+                    for(var row:panel.range(null,null,null,app,existing))
+                        if(PanelPages.paid(row))paidDays.add(LocalDate.parse(row.get("W").toString()));
+                }
+                for(var row:panel.range(null,null,null,app,added)){
+                    if(PanelPages.paid(row)&&paidDays.contains(LocalDate.parse(row.get("W").toString())))
+                        throw new IllegalArgumentException("Ambos ID cobraron en el cierre del "+row.get("W")+". Revisa la nómina antes de vincular.");
+                }
+                for(String existing:accounts){
+                    String a=app+":"+existing,z=app+":"+added;
+                    check(db.queryForList("select 1 from p_distinct_account where first_key=? and second_key=?",
+                        a.compareTo(z)<0?a:z,a.compareTo(z)<0?z:a).isEmpty(),
+                        "Se marcaron como personas diferentes. Revisa esa decisión antes de vincular.");
+                }
+                if(left==null)db.update("insert into p_link(app,sid,person) values(?,?,?)",app,sid,person);
+                if(right==null)db.update("insert into p_link(app,sid,person) values(?,?,?)",app,id,person);
+            }
             case "link" -> {
                 String other=b.getOrDefault("otherApp",""),id=b.getOrDefault("otherId","");
                 check(!other.equals(app),"Selecciona cuentas de aplicaciones distintas.");
@@ -318,7 +348,7 @@ public class PanelController {
                 "Pide a administración que revise las cuentas con otros equipos.");
         }
         boolean salsaReview=different&&apps.equals(Set.of("SALSA"))&&rows.stream().allMatch(PanelPages::paid);
-        check((apps.size()>1||salsaReview)&&(ids.size()==1||phones.size()==1&&phones.iterator().next().length()>=9),
+        check((apps.size()>1||salsaReview||different&&scope==null)&&(ids.size()==1||phones.size()==1&&phones.iterator().next().length()>=9),
             "Verifica que las cuentas compartan un teléfono o ID entre aplicaciones.");
         for(String group:groups){
             if(scope!=null)check(db.queryForList("""
@@ -337,8 +367,14 @@ public class PanelController {
         check(apps.size()==rows.size(),"Selecciona solo una cuenta por aplicación.");
         var members=new HashSet<>(keys);
         for(String group:groups)members.addAll(db.queryForList("select app||':'||sid from p_link where person=?",String.class,group));
-        check(members.stream().map(k->k.substring(0,k.indexOf(':'))).distinct().count()==members.size(),
-            "Un vínculo existente ya incluye una cuenta de esa aplicación.");
+        // Existing ID changes within one group are valid. Do not create new ones via cross-app links.
+        var owners=new HashMap<String,String>();
+        for(String member:members){
+            String[] parts=member.split(":",2);
+            String owner=Objects.toString(identity(parts[0],parts[1]),member);
+            String previous=owners.putIfAbsent(parts[0],owner);
+            check(previous==null||previous.equals(owner),"Un vínculo existente ya incluye una cuenta de esa aplicación.");
+        }
         String person=groups.isEmpty()?"P:"+UUID.randomUUID():groups.iterator().next();
         for(String group:groups)if(!group.equals(person))db.update("update p_link set person=? where person=?",person,group);
         for(var r:rows)if(!groups.contains(r.get("PERSON")))attach((String)r.get("APP"),(String)r.get("SID"),person);

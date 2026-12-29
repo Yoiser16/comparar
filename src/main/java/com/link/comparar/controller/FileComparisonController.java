@@ -59,8 +59,23 @@ public class FileComparisonController {
     @GetMapping("/panel")
     public String panelPage(){return "panel";}
 
+    private final Object periodWriteLock = new Object();
+
+    private Map<String,String> versions(String key) {
+        var versions = new java.util.HashMap<String,String>();
+        panel.jdbc().query("select periodo_comparacion,max(id) from historico_ingresos where periodo_comparacion is not null "
+                + (key==null ? "" : "and periodo_comparacion=? ") + "group by periodo_comparacion",
+                (org.springframework.jdbc.core.RowCallbackHandler) r -> versions.put(r.getString(1),r.getString(2)),
+                key==null ? new Object[0] : new Object[]{key});
+        panel.jdbc().query("select label,rev from p_publication where active " + (key==null ? "" : "and label=?"),
+                (org.springframework.jdbc.core.RowCallbackHandler) r -> versions.merge(r.getString(1),r.getString(2),(id,rev)->id+"/"+rev),
+                key==null ? new Object[0] : new Object[]{key});
+        return versions;
+    }
+
     @GetMapping("/")
     public String index(Model model,HttpSession session) {
+        if(PanelController.admin(session)) model.addAttribute("periodVersions",versions(null));
         if(PanelController.admin(session))
             model.addAttribute("equipos",panel.jdbc().queryForList("select team from p_team where active order by team",String.class));
         return "index";
@@ -68,6 +83,7 @@ public class FileComparisonController {
 
     @PostMapping("/compare")
     public String compareFiles(
+            @RequestParam(defaultValue="") String confirmedVersion,
             @RequestParam(defaultValue="") String equipo,
             @RequestParam(defaultValue="") String cierre,
             @RequestParam(defaultValue="") String plataforma,
@@ -158,16 +174,32 @@ public class FileComparisonController {
             boolean publicar = !equipo.isBlank();
             if(publicar && (!PanelController.admin(session) || csvFiles.length!=1 || excelFiles.length!=1 || cierre.isBlank()))
                 throw new IllegalArgumentException("Entra como administradora y selecciona un reporte, un Excel de tutora y un lunes.");
+            // Guardar automáticamente registros con ingresos en el histórico con el periodo
+            if (publicar) {
+                periodoComparacion = cierre+" · "+plataforma+" · "+equipo;
+            } else {
+                periodoComparacion = periodoComparacion.trim();
+                if (periodoComparacion.matches("(?iu).* · (SALSA|LIVEJOY|OLIVE) · .*")
+                        || periodoComparacion.matches("(?iu)semana [0-9]{2} · [0-9]{4} · (Salsa|LiveJoy|Olive) - .*"))
+                    throw new IllegalArgumentException("Ese nombre está reservado para el panel.");
+            }
+            if (!versions(periodoComparacion).getOrDefault(periodoComparacion,"").equals(confirmedVersion)) {
+                redirectAttributes.addFlashAttribute("error","El período ya existe o cambió. Revisa el histórico y vuelve a confirmar antes de reemplazarlo.");
+                return "redirect:/";
+            }
             ComparisonResult result = fileComparisonService.compareFiles(csvFiles, excelFiles, publicar?plataforma:null);
 
-            // Guardar automáticamente registros con ingresos en el histórico con el periodo
-            if(publicar){
-                periodoComparacion = cierre+" · "+plataforma+" · "+equipo;
-                panel.registrar(result,equipo,plataforma,com.link.comparar.service.PanelService.monday(cierre),periodoComparacion);
-            } else {
-                if(periodoComparacion.trim().matches(".* · (SALSA|LIVEJOY|OLIVE) · .*"))
-                    throw new IllegalArgumentException("Ese nombre está reservado para el panel.");
-                historicoService.guardarRegistrosConIngresos(result.getMatchingRecords(), periodoComparacion.trim());
+            // Recheck under the write lock in case another upload finished during parsing.
+            synchronized (periodWriteLock) {
+                String current = versions(periodoComparacion).getOrDefault(periodoComparacion,"");
+                if (!current.equals(confirmedVersion)) {
+                    redirectAttributes.addFlashAttribute("error","El período cambió. Revisa el histórico y vuelve a confirmar antes de reemplazarlo.");
+                    return "redirect:/";
+                }
+                if (publicar)
+                    panel.registrar(result,equipo,plataforma,com.link.comparar.service.PanelService.monday(cierre),periodoComparacion);
+                else
+                    historicoService.guardarRegistrosConIngresos(result.getMatchingRecords(), periodoComparacion);
             }
 
             // Guardar periodo en la sesión para actualizar porcentajes después
@@ -1143,7 +1175,7 @@ public class FileComparisonController {
             }
             
             Map<String, Object> item = new HashMap<>();
-            item.put("periodo", reg.getPeriodoComparacion());
+            item.put("periodo", com.link.comparar.service.PayrollPeriod.display(reg.getPeriodoComparacion()));
             item.put("plataforma", sheet);
             item.put("monedas", coins);
             item.put("monto", valor);
@@ -1761,6 +1793,10 @@ public class FileComparisonController {
         agregarPaginaAlModelo(model, "olive", filas.get("OLIVE"), 1, String.valueOf(TAMANO_PAGINA_HISTORICO));
 
         // Extraer períodos únicos específicos por plataforma desde la BD
+        var labels = new java.util.HashMap<String,String>();
+        for (String key : periodosDisponibles)
+            labels.put(key,com.link.comparar.service.PayrollPeriod.display(key));
+        model.addAttribute("periodLabels",labels);
         model.addAttribute("periodosSalsa", historicoService.obtenerPeriodosDisponiblesPorSheet("SALSA"));
         model.addAttribute("periodosLivejoy", historicoService.obtenerPeriodosDisponiblesPorSheet("LIVEJOY"));
         model.addAttribute("periodosOlive", historicoService.obtenerPeriodosDisponiblesPorSheet("OLIVE"));
@@ -1821,7 +1857,8 @@ public class FileComparisonController {
         int limit;
         try{limit=Math.min(500,Math.max(1,Integer.parseInt(size)));}
         catch(NumberFormatException ex){limit=TAMANO_PAGINA_HISTORICO;}
-        boolean direct=!derived&&q.isBlank()&&!"all".equalsIgnoreCase(size);
+        boolean byPeriod = "periodo".equals(sort) && "all".equals(periodo);
+        boolean direct=!byPeriod&&!derived&&q.isBlank()&&!"all".equalsIgnoreCase(size);
         var order=org.springframework.data.domain.Sort.by("asc".equals(dir)?
                 org.springframework.data.domain.Sort.Direction.ASC:org.springframework.data.domain.Sort.Direction.DESC,
                 fields.getOrDefault(sort,"fechaRegistro")).and(org.springframework.data.domain.Sort.by("id"));
@@ -1834,6 +1871,12 @@ public class FileComparisonController {
         }
         List<Map<String, Object>> filas = construirFilasPorSheet(result.getContent(), descuento, p1, p2, oliveP1, oliveP2)
                 .get(tab.toUpperCase());
+        var labels = new java.util.HashMap<String,String>();
+        for (var row : filas) {
+            String key = (String) row.get("periodo");
+            if (key != null) labels.computeIfAbsent(key,com.link.comparar.service.PayrollPeriod::display);
+        }
+        model.addAttribute("periodLabels",labels);
         if(direct){
             model.addAttribute(tab+"Records",filas);
             model.addAttribute(tab+"Count",result.getTotalElements());
@@ -1841,6 +1884,14 @@ public class FileComparisonController {
             response.setHeader("X-Page",Integer.toString(result.isEmpty()?1:result.getNumber()+1));
             response.setHeader("Cache-Control","no-store");
             return "historico :: filas-"+tab;
+        }
+        if (byPeriod) {
+            var positions = new java.util.HashMap<String,Integer>();
+            for (String key : historicoService.obtenerPeriodosDisponiblesPorSheet(tab))
+                positions.put(key,positions.size());
+            java.util.Comparator<Map<String,Object>> chronological = java.util.Comparator.comparingInt(
+                    row -> positions.getOrDefault(row.get("periodo"),Integer.MAX_VALUE));
+            filas.sort("asc".equals(dir) ? chronological.reversed() : chronological);
         }
         if(derived){
             java.util.Comparator<Map<String,Object>> c=java.util.Comparator.comparingDouble(r->((Number)r.get("tutora")).doubleValue());

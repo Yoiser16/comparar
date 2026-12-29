@@ -47,14 +47,16 @@ const cleanPhone=r=>(r.PHONE||'').replace(/\D/g,'');
 const describe=r=>title(r)+' · '+r.APP+' · ID '+r.SID+' · '+(r.TEAM||'Por asignar');
 function linkEditor(r){
  if(!data.admin)return '';
- return `<details id="connections"><summary>Cuentas vinculadas · Revisar coincidencias</summary>
+ return `<details id="connections"><summary>Vincular cuentas o registrar un reintegro</summary>
  <div id="linked"></div>
  ${r.PERSON.startsWith('P:')?`<form data-op="unlink" data-index="${r.index}"><input type="hidden" name="person" value="${esc(r.PERSON)}"><button>Desvincular esta cuenta</button></form>`:''}
- <p>El teléfono sugiere coincidencias. Verifica la identidad antes de unir cuentas. El vínculo afecta todos los cierres y conserva los importes por aplicación.</p>
+
  <form data-op="link" data-index="${r.index}">
- <label>Buscar en otra aplicación<input type="search" id="findAccount" placeholder="Nombre o ID"></label>
+ <label>Tipo de vínculo<select id="linkMode"><option value="other">Entre aplicaciones</option><option value="same">Reintegro o cambio de ID · ${esc(r.APP)}</option></select></label>
+ <p id="linkHint" class="muted">El teléfono solo sugiere coincidencias. El vínculo cuenta a la persona una vez y conserva los pagos de cada cuenta.</p>
+ <label><span id="linkSearch">Buscar en otra aplicación</span><input type="search" id="findAccount" placeholder="Nombre o ID"></label>
  <label>Cuenta que pertenece a la misma persona<select required id="pairAccount"></select></label>
- <div id="pairPreview" aria-live="polite"></div>
+ <div id="pairPreview" aria-live="polite"></div><p role="alert" hidden></p>
  <label class="check-line"><input type="checkbox" required> Confirmo que es la misma streamer</label>
  ${submit('Vincular cuentas')}</form></details>`;
 }

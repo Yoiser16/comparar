@@ -288,8 +288,14 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('submit',async e=>{
  e.preventDefault();
- const form=e.target,btn=e.submitter||form.querySelector('button'),op=btn?.hasAttribute('data-different')?'different':form.dataset.op;
+ const form=e.target,btn=e.submitter||form.querySelector('button');let op=btn?.hasAttribute('data-different')?'different':form.dataset.op;
  const b=Object.fromEntries(new FormData(form));
+ if(op==='rejoin'){
+  if(btn.disabled||form.saving||form.selection?.length!==2)return;
+  const [a,z]=form.selection;
+  Object.assign(b,{app:a.APP,sid:a.SID,otherApp:z.APP,otherId:z.SID});
+  form.saving=true;
+ }
  if(op==='reviewLink'||op==='different'){
   if(btn.disabled||form.saving)return;
   const rows=form.selection||[];
@@ -305,7 +311,8 @@ document.addEventListener('submit',async e=>{
  if(op==='link'){
   const other=data.rows[el('pairAccount').value];
   if(!other)return;
-  if(!confirm('¿Vincular estas cuentas en todos los cierres? Se contarán como una persona para la constancia. Los pagos y las comisiones se conservan.\n\n'+describe(data.rows[form.dataset.index])+'\n'+describe(other)))return;
+  if(el('linkMode').value==='same')op='rejoin';
+  else if(!confirm('¿Vincular estas cuentas en todos los cierres? Se contarán como una persona para la constancia. Los pagos y las comisiones se conservan.\n\n'+describe(data.rows[form.dataset.index])+'\n'+describe(other)))return;
   Object.assign(b,{otherApp:other.APP,otherId:other.SID});
  }
  if(op==='unlink'&&!confirm('¿Separar esta cuenta en todos los cierres? Se recalculará la constancia por separado. Los importes se conservan.'))return;
@@ -323,14 +330,14 @@ document.addEventListener('submit',async e=>{
  if(!await api('guardar',{...b,op}))return;
  if(op==='password'){location.replace('/login?updated');return}
  reopenReview=form.caseOrigin;form.closest('#reviewDialog')?.close();
- el('detail').close();message(op==='different'?'Coincidencia descartada. Las cuentas siguen separadas.':op==='reviewLink'?'Cuentas vinculadas. Se conserva el historial de cada aplicación.':op==='joinDate'?'Fecha guardada para este cierre. Actualiza también el Excel.':'Cambios guardados.');
+ el('detail').close();message(op==='rejoin'?'Reintegro registrado. Se conserva el historial de cada ID.':op==='different'?'Coincidencia descartada. Las cuentas siguen separadas.':op==='reviewLink'?'Cuentas vinculadas. Se conserva el historial de cada aplicación.':op==='joinDate'?'Fecha guardada para este cierre. Actualiza también el Excel.':'Cambios guardados.');
  if(op==='cut')week=b.w;
  const done=progress('Actualizando el panel…');
  el('root').inert=true;
  try{await refresh()}
  catch{message('La operación se completó. Recarga la página para actualizar los datos.')}
  finally{done();el('root').inert=false}
- }catch(error){const text=error instanceof TypeError?'No pudimos confirmar la operación. Comprueba tu conexión y revisa los datos antes de repetirla.':error.message;if(form.closest('#reviewDialog')){const errorBox=form.querySelector('[role=alert]');errorBox.hidden=false;errorBox.textContent=text}else if(el('detail').open)alert(text);else message(text)}
+ }catch(error){const text=error instanceof TypeError?'No pudimos confirmar la operación. Comprueba tu conexión y revisa los datos antes de repetirla.':error.message;if(form.closest('#reviewDialog')||op==='rejoin'){const errorBox=form.querySelector('[role=alert]');errorBox.hidden=false;errorBox.textContent=text}else if(el('detail').open)alert(text);else message(text)}
  finally{restore();if(form.saving){form.saving=false}}
 });
 async function excel(){

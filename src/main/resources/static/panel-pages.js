@@ -213,7 +213,7 @@ function production(p){
 let reopenReview;
 const reviewCases=new WeakMap();
 function reviewStrip(p){
- const types=[['reviewSalsa','Posibles cobros duplicados en Salsa',p.salsaChecks],['reviewPhones','Teléfonos',p.identityChecks],['reviewIds','ID coincidentes',p.idChecks],['reviewDates','Fechas de ingreso',p.noDate]].filter(x=>x[2]);
+ const types=[['reviewReturns','Posibles reintegros',p.returnChecks],['reviewSalsa','Posibles cobros duplicados en Salsa',p.salsaChecks],['reviewPhones','Teléfonos',p.identityChecks],['reviewIds','ID coincidentes',p.idChecks],['reviewDates','Fechas de ingreso',p.noDate]].filter(x=>x[2]);
  if(!types.length)return '';
  return `<section class="reviewDesk">
  <div class="reviewBar"><h3>${data.admin?'Revisiones pendientes':'Por revisar en mi equipo'}</h3>
@@ -234,8 +234,8 @@ function caseRow(group,kind){
 function dateItems(p){
  return p.items.map(r=>caseRow([r],'date')).join('')||'<p>Sin resultados para esta selección.</p>';
 }
-function phoneItems(p,byId=false,salsa=false){
- return p.items.map(group=>caseRow(group,salsa?'salsa':byId?'id':'phone')).join('')||'<p>Sin resultados para esta selección.</p>';
+function phoneItems(p,byId=false,salsa=false,returns=false){
+ return p.items.map(group=>caseRow(group,returns?'return':salsa?'salsa':byId?'id':'phone')).join('')||'<p>Sin resultados para esta selección.</p>';
 }
 function openCase(btn){
  const record=data.rows[btn.dataset.index],entry=reviewCases.get(record);
@@ -244,14 +244,14 @@ function openCase(btn){
  const dlg=document.createElement('dialog');
  dlg.id='reviewDialog';
  dlg.setAttribute('aria-labelledby','caseTitle');
- const duplicate=kind==='salsa';
+ const duplicate=kind==='salsa',rejoin=kind==='return';
  const caption=date?'Fecha de ingreso':kind==='id'?'ID coincidente · '+esc(r.SID):'Teléfono compartido · '+esc(r.PHONE);
  dlg.innerHTML=`<div class="row"><small>${caption}</small><button type="button" aria-label="Cerrar revisión">Cerrar</button></div>
- <h2 id="caseTitle">${date?'Corregir ingreso':'¿Son la misma persona?'}</h2>
- <p>${duplicate?'Si es la misma persona, revisa los archivos con administración antes de pagar. Si son distintas, marca sus cuentas y confirma. Esta revisión no descuenta pagos ni comisiones.':group.filter(x=>x.APP==='SALSA'&&x.PAID).length>1?'Dos cuentas de Salsa con cobro comparten teléfono. Si son de una sola persona, revisa la nómina antes de pagar. ':''}${duplicate?'':date?'Guarda la fecha real para este cierre y actualiza también el Excel.':'Marca las cuentas que quieres revisar. Para vincularlas, elige una por aplicación.'}</p>
- <form data-op="${date?'joinDate':'reviewLink'}">
+ <h2 id="caseTitle">${date?'Corregir ingreso':rejoin?'¿Cambió de ID en '+esc(r.APP)+'?':'¿Son la misma persona?'}</h2>
+ <p>${rejoin?'Selecciona los dos ID solo si confirmaste el cambio. La constancia se unifica en todos los cierres. Los pagos y las comisiones se conservan por separado.':duplicate?'Si es la misma persona, revisa los archivos con administración antes de pagar. Si son distintas, marca sus cuentas y confirma. Esta revisión no descuenta pagos ni comisiones.':group.filter(x=>x.APP==='SALSA'&&x.PAID).length>1?'Dos cuentas de Salsa con cobro comparten teléfono. Si son de una sola persona, revisa la nómina antes de pagar. ':''}${duplicate||rejoin?'':date?'Guarda la fecha real para este cierre y actualiza también el Excel.':'Marca las cuentas que quieres revisar. Para vincularlas, elige una por aplicación.'}</p>
+ <form data-op="${date?'joinDate':rejoin?'rejoin':'reviewLink'}">
  ${group.map((x,i)=>`<label class="caseChoice">${date?'':`<input type="checkbox" value="${i}">`}
- <span><b>${esc(title(x))}</b><small>${esc(x.TEAM||'Sin asignar')} · ID ${esc(x.SID)}</small>${duplicate?'<small>Pago '+money(x.USD)+' · Comisión '+commission(x,x.APP)+'</small>':''}</span><em>${esc(x.APP)}</em></label>`).join('')}
+ <span><b>${esc(title(x))}</b><small>${esc(x.TEAM||'Sin asignar')} · ID ${esc(x.SID)}</small>${rejoin?'<small>Ingreso: '+(x.JOINED?dateLabel(x.JOINED):'Sin fecha')+' · '+(x.PAID?'Cobró':'Sin cobro')+'</small>':duplicate?'<small>Pago '+money(x.USD)+' · Comisión '+commission(x,x.APP)+'</small>':''}</span><em>${esc(x.APP)}</em></label>`).join('')}
  ${date?`<label>Fecha anterior al cierre del ${dateLabel(r.W)}<input type="date" name="joined" required max="${shift(r.W,-1)}"></label>`:'<small aria-live="polite"></small>'}
  <p role="alert" hidden></p>${submit(date?'Guardar fecha':'Vincular cuentas')}${date?'':'<button type="submit" data-different>Son personas diferentes</button>'}</form>`;
  document.body.append(dlg);
@@ -267,6 +267,15 @@ function openCase(btn){
    form.selection=selected;
    const n=selected.length,apps=new Set(selected.map(x=>x.APP)).size,people=new Set(selected.map(x=>x.PERSON)).size;
    const link=form.querySelector('.primary'),different=form.querySelector('[data-different]');
+   if(rejoin){
+    const both=n===2&&selected.every(x=>x.PAID);
+    link.disabled=n!==2||people!==2||both;
+    link.textContent='Confirmar reintegro';
+    different.disabled=n!==2||people!==2;
+    form.querySelector('[role=alert]').hidden=true;
+    form.querySelector('[aria-live]').textContent=n!==2?'Selecciona dos ID.':people===1?'Ya están vinculados.':both?'Ambos ID cobraron en este cierre. Revisa los pagos antes de vincular.':'Comprueba la identidad. Compartir teléfono no basta para confirmar un reintegro.';
+    return;
+   }
    link.hidden=duplicate;
    if(duplicate)link.style.display='none';
    link.disabled=n<2||apps!==n||people<2;
@@ -275,8 +284,8 @@ function openCase(btn){
    form.querySelector('[role=alert]').hidden=true;
    form.querySelector('[aria-live]').textContent=n<2?'Selecciona al menos dos cuentas.':
     people===1?'Estas cuentas ya están vinculadas.':
-    apps===1?'Si son personas distintas, confirma la separación. No se pueden vincular dos cuentas de la misma aplicación.':
-    apps<n?'Hay dos cuentas de la misma aplicación. Si son de la misma persona, deja el caso pendiente.':
+    apps===1?'Si hubo cambio de ID, administración debe revisarlo en Posibles reintegros.':
+    apps<n?'Hay dos cuentas de la misma aplicación. Revisa primero el posible reintegro.':
     people<n?'Algunas cuentas ya están vinculadas. Se sumarán las demás.':
     'La vinculación abarca todos los cierres. Cada cuenta conserva su historial.';
   };
@@ -299,7 +308,7 @@ function bindReviews(){
    if(close)return;
    const help=id==='reviewSalsa'?'Estos casos también aparecen en Teléfonos. Verifica los ID antes de liquidar.':id==='reviewDates'?'Revisa las fechas ausentes o posteriores a la semana.':'Una coincidencia no confirma la identidad. Abre un caso para comparar las cuentas.';
    host.innerHTML=`<div class="caseTools"><span>${help}</span><input type="search" aria-label="Buscar nombre o ID" placeholder="Buscar nombre o ID"></div><div id="${id}" data-list="${id}"></div>`;
-   const list=pager(id,id,id==='reviewDates'?dateItems:p=>phoneItems(p,id==='reviewIds',id==='reviewSalsa'),{},10);
+   const list=pager(id,id,id==='reviewDates'?dateItems:p=>phoneItems(p,id==='reviewIds',id==='reviewSalsa',id==='reviewReturns'),{},10);
    host.querySelector('input').oninput=delaySearch(q=>list.reset({q}));
   };
   if(saved===btn.dataset.review)btn.click();
@@ -336,8 +345,9 @@ function weeklyHeader(p){
  <details class="weekBreakdown"><summary>Resultados por aplicación y comisiones</summary>
  ${p.teams.length?`<details class="team-results"><summary>Rendimiento por tutora</summary>${table(['Tutora','Cobraron antes','Cobraron ahora','Retención','Comisión'],p.teams.map(([t,a,b,n,v])=>[esc(t),p.ready?a:'Pendiente',b??'Sin carga',p.ready?ratio(n,a):'Pendiente',v==null?'Sin liquidar':money(v)]))}</details>`:''}
  ${production(p)}
+ ${c['Revisar cobros simultáneos']?'<button class="returnSummary" data-filter="Revisar cobros simultáneos">Revisar cobros simultáneos · '+num(c['Revisar cobros simultáneos'])+' personas con varios ID pagados en una aplicación</button>':''}
  <div class="weekApps"><article><h2>Resultados por aplicación ${info('Resultados por aplicación')}</h2>
- <p class="metric-guide"><button class="link" data-filter="Ingresos por aplicación">Ingresos por aplicación · ${c['Ingresos por aplicación']}</button> · Incluye cuentas nuevas de streamers que ya trabajaban en la agencia. Los nuevos ingresos de la agencia se cuentan por persona según el historial disponible.</p>
+ <p class="metric-guide"><button class="link" data-filter="Ingresos por aplicación">Ingresos por aplicación · ${c['Ingresos por aplicación']}</button> · <button class="link" data-filter="Reintegros">Reintegros · ${c.Reintegros||0}</button> · Un cambio de ID confirmado no cuenta como ingreso nuevo. Los nuevos ingresos de la agencia se cuentan por persona según el historial disponible.</p>
  <p class="metric-guide">${p.summary.length>1?'Las cuentas vinculadas cuentan una sola vez. Una streamer con cuentas sin vincular puede aparecer más de una vez. ':''}${salsa?'En Salsa, «Mejoró» y «Disminuyó» comparan monedas. Pago streamer compara dólares cuando hay datos en ambos cierres.':''}</p>
  ${table(summaryHeads,p.summary.map(row=>row.map((v,i)=>i===9&&typeof v==='number'?money(v):[3,7].includes(i)?diff(v):typeof v==='string'?esc(v):num(v))))}
  ${salsa?.[3]!=null?`<div class="priorities"><b>Pago en Salsa · USD</b>${['Cobró más en Salsa','Cobró menos en Salsa'].map(k=>`<button data-filter="${k}">${k} · ${c[k]}</button>`).join('')}</div>`:''}
@@ -480,7 +490,7 @@ function steady(raffle=false){
   return {csv:report,provisional:alert.length>0,sheets:[{name:'Constancia',rows:report},{name:'Equipos',rows:[['Tutoras','Personas constantes'],...Object.entries(p.totals),['Cobertura',alert.length?'Provisional':n+' cierres'],...alert.map(m=>[m])]}]};
  };
 }
-const reviewNames={link:'Cuentas vinculadas',different:'Personas diferentes',resolve:'Asignación de tutora',unlink:'Cuenta desvinculada'};
+const reviewNames={rejoin:'Reintegro o cambio de ID',link:'Cuentas vinculadas',different:'Personas diferentes',resolve:'Asignación de tutora',unlink:'Cuenta desvinculada'};
 let reviewState={open:false,q:'',kind:'',page:1};
 function displayReviewTime(value){
  return value?String(value).slice(0,16).replace('T',' ').replace(/^(\d{4})-(\d{2})-(\d{2})/,'$3/$2/$1'):'';
@@ -505,7 +515,7 @@ function reviewHistory(){
     const btn=e.target.closest('button');if(!btn||btn.disabled)return;
     if(btn.dataset.go)return load(Number(btn.dataset.go));
     const x=p.items[Number(btn.dataset.undo)];if(!x)return;
-    const effect={link:'Se restaurarán los vínculos anteriores y se volverá a calcular la constancia.',unlink:'Se recuperará el vínculo anterior para todos los cierres.',different:'Las cuentas seguirán separadas. Si coinciden, volverán a aparecer para revisión.',resolve:'El panel y el histórico recuperarán la asignación anterior de este cierre. Si no había una, la comisión quedará pendiente hasta resolver el conflicto.'};
+    const effect={rejoin:'Se restaurarán los vínculos anteriores sin modificar los pagos.',link:'Se restaurarán los vínculos anteriores y se volverá a calcular la constancia.',unlink:'Se recuperará el vínculo anterior para todos los cierres.',different:'Las cuentas seguirán separadas. Si coinciden, volverán a aparecer para revisión.',resolve:'El panel y el histórico recuperarán la asignación anterior de este cierre. Si no había una, la comisión quedará pendiente hasta resolver el conflicto.'};
     if(!confirm('¿Deshacer esta decisión?\n\n'+x.DESCRIPTION+'\n\n'+effect[x.KIND]))return;
     btn.disabled=true;
     try{
@@ -650,19 +660,19 @@ function profilePages(r,close){
   const hint=el('accountHint');
   if(hint)hint.textContent=p.linked?.length>1?'':'Sin otras cuentas vinculadas visibles.';
   if(linked&&!linked.children.length&&p.linked?.length>1){
-   linked.innerHTML=`<h3>Cuentas vinculadas · ${p.linked.length}</h3><div class="accountTabs">${p.linked.map((x,i)=>`<button type="button" data-account="${i}" aria-pressed="${x.APP===r.APP}"><b>${esc(x.APP)}</b> · ${esc(title(x))}<small>${dateLabel(x.W)} · ${x.PAID?'Cobró':'Sin cobro confirmado'}</small><span>${value(x)==null?'Sin importe':num(value(x))+' '+unit(x)}</span></button>`).join('')}</div>`;
+   linked.innerHTML=`<h3>Cuentas vinculadas · ${p.linked.length}</h3><div class="accountTabs">${p.linked.map((x,i)=>`<button type="button" data-account="${i}" aria-pressed="${x.APP===r.APP&&x.SID===r.SID}"><b>${esc(x.APP)}</b> · ${esc(title(x))}<small>ID ${esc(x.SID)} · ${dateLabel(x.W)} · ${x.PAID?'Cobró':'Sin cobro confirmado'}</small><span>${value(x)==null?'Sin importe':num(value(x))+' '+unit(x)}</span></button>`).join('')}</div>`;
    linked.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{
     const account=p.linked[btn.dataset.account];
-    if(account.APP===r.APP)return;
+    if(account.APP===r.APP&&account.SID===r.SID)return;
     openRow(remember(account),params.close);
    });
   }
   const history=p.chart.map(([W,PAID,v])=>({W,PAID,APP:r.APP,USD:v,PRODUCTION:v}));
-  el('accountChart').innerHTML=historyChart(history);
+  el('accountChart').innerHTML=(p.continuity?`<p class="returnSummary"><b>${p.continuity.weeks} semanas seguidas con cobro · ${esc(r.APP)}</b><br>Entre ${p.continuity.ids} ID al ${dateLabel(p.continuity.through)}. El gráfico y los importes corresponden solo al ID ${esc(r.SID)}.</p>`:'')+historyChart(history);
   if(r.TEAM){
    el('commentCount').textContent=p.commentCount;
    const comments=el('comments');
-   comments.innerHTML=p.comments.map(n=>note(n)).join('')+footer({page:notePage,total:p.commentCount,pages:Math.ceil(p.commentCount/15),size:15});
+   comments.innerHTML=p.comments.map(n=>(p.continuity?'<small>ID '+esc(n.SID)+'</small>':'')+note(n)).join('')+footer({page:notePage,total:p.commentCount,pages:Math.ceil(p.commentCount/15),size:15});
    comments.querySelector('label')?.remove();
    comments.querySelectorAll('[data-page]').forEach(btn=>btn.onclick=()=>{notePage=Number(btn.dataset.page);pages.reset({notePage})});
   }
@@ -681,7 +691,7 @@ function bindLinks(r){
   picker.onchange();
   try{
    const phone=cleanPhone(r);
-   const result=await api('vinculos?'+new URLSearchParams({app:r.APP,id:r.SID,phone,q}));
+   const result=await api('vinculos?'+new URLSearchParams({app:r.APP,id:r.SID,phone,q,same:el('linkMode').value==='same'}));
    if(!result||token!==serial||!container.isConnected)return;
    el('linked').innerHTML=result.linked.map(x=>'<p>'+esc(describe(x))+'</p>').join('');
    picker.innerHTML='<option value="">'+(result.choices.length?'Selecciona la cuenta':'Sin coincidencias. Busca por nombre o ID')+'</option>'+
@@ -690,8 +700,17 @@ function bindLinks(r){
  }
  picker.onchange=()=>{
   picker.form.querySelector('[type=checkbox]').checked=false;
+  picker.form.querySelector('[role=alert]').hidden=true;
   el('pairPreview').textContent=picker.value?describe(r)+' ↔ '+describe(data.rows[picker.value]):'';
  };
- el('findAccount').oninput=delaySearch(update);
+ const search=el('findAccount'),mode=el('linkMode');
+ mode.onchange=()=>{
+  const same=mode.value==='same';
+  el('linkSearch').textContent=same?'Buscar otro ID en '+r.APP:'Buscar en otra aplicación';
+  el('linkHint').textContent=same?'Selecciona el ID anterior o el nuevo. Se unifica la constancia en todos los cierres. Cada ID conserva sus pagos y comisiones. Si ambos cobraron en el mismo cierre, se bloqueará el vínculo.':'El teléfono solo sugiere coincidencias. Verifica la identidad antes de vincular.';
+  picker.form.querySelector('.primary').textContent=same?'Confirmar reintegro':'Vincular cuentas';
+  update(search.value.trim());
+ };
+ search.oninput=delaySearch(update);
  container.ontoggle=()=>{if(container.open)update(el('findAccount').value)};
 }
